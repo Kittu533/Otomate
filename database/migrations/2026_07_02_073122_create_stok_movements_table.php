@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('stok_movements', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('stok_id')->constrained('stoks')->cascadeOnDelete();
-            $table->foreignId('product_id')->constrained('products')->cascadeOnDelete();
+            $table->foreignId('stok_id');
+            $table->foreignId('product_id');
             $table->integer('qty');
             $table->enum('direction', ['in', 'out']);
             $table->string('reason', 255);

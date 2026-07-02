@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('payments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('service_id')->constrained('services')->cascadeOnDelete();
+            $table->foreignId('service_id');
             $table->enum('metode', ['cash', 'transfer', 'qris_statis']);
             $table->decimal('jumlah', 15, 2);
             $table->date('tanggal');

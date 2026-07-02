@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('service_details', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('service_id')->constrained('services')->cascadeOnDelete();
-            $table->foreignId('product_id')->constrained('products')->restrictOnDelete();
+            $table->foreignId('service_id');
+            $table->foreignId('product_id');
             $table->unsignedInteger('qty');
             $table->decimal('harga_satuan', 15, 2);
             $table->decimal('subtotal', 15, 2);

@@ -19,6 +19,14 @@ class ServiceBooking extends Model
         'ready_for_pickup',
     ];
 
+    public const TIMELINE_FIELDS = [
+        'checked_in' => 'check_in_at',
+        'inspection' => 'inspection_at',
+        'in_progress' => 'started_at',
+        'ready_for_pickup' => 'ready_at',
+        'done' => 'completed_at',
+    ];
+
     protected $fillable = [
         'booking_code',
         'customer_id',
@@ -89,5 +97,20 @@ class ServiceBooking extends Model
     public function assignedMekanik(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_mekanik_id');
+    }
+
+    public function syncOperationalStatus(string $status): void
+    {
+        $attributes = [
+            'status' => $status,
+        ];
+
+        $timelineField = self::TIMELINE_FIELDS[$status] ?? null;
+
+        if ($timelineField) {
+            $attributes[$timelineField] = now();
+        }
+
+        $this->update($attributes);
     }
 }

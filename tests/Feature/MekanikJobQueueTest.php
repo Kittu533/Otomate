@@ -26,7 +26,7 @@ class MekanikJobQueueTest extends TestCase
         ]);
 
         $serviceA = $this->makeService($mekanik, 'B 1111 AA', 'queued');
-        $serviceB = $this->makeService($mekanik, 'B 2222 BB', 'in_progress');
+        $serviceB = $this->makeService($mekanik, 'B 2222 BB', 'inspection');
         $this->makeService($otherMekanik, 'B 3333 CC', 'queued');
 
         $this->actingAs($mekanik)
@@ -35,7 +35,7 @@ class MekanikJobQueueTest extends TestCase
             ->assertSee($serviceA->kendaraan->plat_nomor)
             ->assertSee($serviceB->kendaraan->plat_nomor)
             ->assertSee('queued')
-            ->assertSee('in_progress')
+            ->assertSee('inspection')
             ->assertDontSee('B 3333 CC');
     }
 
@@ -65,7 +65,7 @@ class MekanikJobQueueTest extends TestCase
 
         $this->makeService($mekanik, 'B 1111 AA', 'queued');
         $this->makeService($mekanik, 'B 2222 BB', 'queued');
-        $this->makeService($mekanik, 'B 3333 CC', 'in_progress');
+        $this->makeService($mekanik, 'B 3333 CC', 'ready_for_pickup');
         $this->makeService($otherMekanik, 'B 4444 DD', 'queued');
 
         $this->actingAs($mekanik)

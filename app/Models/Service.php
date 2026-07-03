@@ -9,6 +9,15 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Service extends Model
 {
+    public const OPERATIONAL_WORKFLOW = [
+        'queued',
+        'checked_in',
+        'inspection',
+        'in_progress',
+        'ready_for_pickup',
+        'done',
+    ];
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -70,5 +79,34 @@ class Service extends Model
     public function booking(): HasOne
     {
         return $this->hasOne(ServiceBooking::class);
+    }
+
+    public static function operationalWorkflow(): array
+    {
+        return self::OPERATIONAL_WORKFLOW;
+    }
+
+    public function canTransitionToOperationalStatus(string $status): bool
+    {
+        $currentIndex = array_search($this->operational_status, self::OPERATIONAL_WORKFLOW, true);
+        $nextIndex = array_search($status, self::OPERATIONAL_WORKFLOW, true);
+
+        return is_int($currentIndex) && is_int($nextIndex) && $nextIndex === $currentIndex + 1;
+    }
+
+    public function updateOperationalStatus(string $status): void
+    {
+        $this->update([
+            'operational_status' => $status,
+        ]);
+
+        $booking = $this->relationLoaded('booking') ? $this->booking : $this->booking()->first();
+
+        if (! $booking) {
+            return;
+        }
+
+        $booking->syncOperationalStatus($status);
+        $this->setRelation('booking', $booking);
     }
 }

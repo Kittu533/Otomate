@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\Kendaraan;
 use App\Models\Service;
+use App\Models\ServiceBooking;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -97,7 +98,110 @@ class ServiceAssignmentTest extends TestCase
             ]);
     }
 
-    public function test_assigned_mekanik_can_update_operational_status(): void
+    public function test_assigned_mekanik_can_advance_operational_status_and_sync_linked_booking(): void
+    {
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeService($mekanik);
+        $booking = $this->makeBookingForService($service, $mekanik);
+
+        $this->actingAs($mekanik)
+            ->post(route('mekanik.services.update-status', $service), [
+                'operational_status' => 'checked_in',
+            ])
+            ->assertRedirect(route('mekanik.services.show', $service));
+
+        $service->refresh();
+        $booking->refresh();
+
+        $this->assertSame('checked_in', $service->operational_status);
+        $this->assertSame('checked_in', $booking->status);
+        $this->assertNotNull($booking->check_in_at);
+        $this->assertNull($booking->inspection_at);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $mekanik->id,
+            'action' => 'service.operational_status.updated',
+            'subject_type' => 'Service',
+            'subject_id' => $service->id,
+        ]);
+    }
+
+    public function test_linked_booking_receives_each_workflow_timestamp_as_service_advances(): void
+    {
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeService($mekanik);
+        $booking = $this->makeBookingForService($service, $mekanik);
+
+        foreach ([
+            'checked_in' => 'check_in_at',
+            'inspection' => 'inspection_at',
+            'in_progress' => 'started_at',
+            'ready_for_pickup' => 'ready_at',
+            'done' => 'completed_at',
+        ] as $status => $timestampField) {
+            $this->actingAs($mekanik)
+                ->post(route('mekanik.services.update-status', $service), [
+                    'operational_status' => $status,
+                ])
+                ->assertRedirect(route('mekanik.services.show', $service));
+
+            $service->refresh();
+            $booking->refresh();
+
+            $this->assertSame($status, $service->operational_status);
+            $this->assertSame($status, $booking->status);
+            $this->assertNotNull($booking->{$timestampField});
+        }
+    }
+
+    public function test_assigned_mekanik_cannot_skip_or_revert_operational_status(): void
+    {
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeService($mekanik);
+
+        $this->actingAs($mekanik)
+            ->from(route('mekanik.services.show', $service))
+            ->post(route('mekanik.services.update-status', $service), [
+                'operational_status' => 'in_progress',
+            ])
+            ->assertRedirect(route('mekanik.services.show', $service))
+            ->assertSessionHasErrors(['operational_status']);
+
+        $service->refresh();
+
+        $this->assertSame('queued', $service->operational_status);
+
+        $this->actingAs($mekanik)
+            ->post(route('mekanik.services.update-status', $service), [
+                'operational_status' => 'checked_in',
+            ])
+            ->assertRedirect(route('mekanik.services.show', $service));
+
+        $this->actingAs($mekanik)
+            ->from(route('mekanik.services.show', $service))
+            ->post(route('mekanik.services.update-status', $service), [
+                'operational_status' => 'queued',
+            ])
+            ->assertRedirect(route('mekanik.services.show', $service))
+            ->assertSessionHasErrors(['operational_status']);
+
+        $service->refresh();
+
+        $this->assertSame('checked_in', $service->operational_status);
+    }
+
+    public function test_assigned_mekanik_can_update_operational_status_without_linked_booking(): void
     {
         $mekanik = User::factory()->create([
             'role' => 'mekanik',
@@ -108,19 +212,13 @@ class ServiceAssignmentTest extends TestCase
 
         $this->actingAs($mekanik)
             ->post(route('mekanik.services.update-status', $service), [
-                'operational_status' => 'in_progress',
+                'operational_status' => 'checked_in',
             ])
             ->assertRedirect(route('mekanik.services.show', $service));
 
         $service->refresh();
 
-        $this->assertSame('in_progress', $service->operational_status);
-        $this->assertDatabaseHas('audit_logs', [
-            'actor_user_id' => $mekanik->id,
-            'action' => 'service.operational_status.updated',
-            'subject_type' => 'Service',
-            'subject_id' => $service->id,
-        ]);
+        $this->assertSame('checked_in', $service->operational_status);
     }
 
     public function test_other_mekanik_cannot_update_operational_status(): void
@@ -172,6 +270,20 @@ class ServiceAssignmentTest extends TestCase
             'operational_status' => 'queued',
             'odometer_saat_service' => 1400,
             'total_biaya' => 0,
+        ]);
+    }
+
+    private function makeBookingForService(Service $service, User $mekanik): ServiceBooking
+    {
+        return ServiceBooking::create([
+            'customer_id' => $service->kendaraan->customer_id,
+            'kendaraan_id' => $service->kendaraan_id,
+            'preferred_date' => now()->toDateString(),
+            'preferred_time' => '09:00',
+            'complaint' => $service->keluhan,
+            'status' => 'assigned',
+            'service_id' => $service->id,
+            'assigned_mekanik_id' => $mekanik->id,
         ]);
     }
 }

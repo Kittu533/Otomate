@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Mekanik;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Mekanik\StoreServiceRequest;
+use App\Http\Requests\Mekanik\UpdateServiceOperationalStatusRequest;
 use App\Models\Kendaraan;
 use App\Models\Product;
 use App\Models\Service;
@@ -148,33 +149,30 @@ class ServiceController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, Service $service, AuditService $auditService): RedirectResponse
+    public function updateStatus(
+        UpdateServiceOperationalStatusRequest $request,
+        Service $service,
+        AuditService $auditService,
+    ): RedirectResponse
     {
-        abort_unless(
-            in_array(auth()->id(), [$service->mekanik_id, $service->assigned_mekanik_id], true),
-            403,
-        );
+        $data = $request->validated();
 
-        $data = $request->validate([
-            'operational_status' => ['required', 'in:queued,in_progress,done'],
-        ]);
-
-        $before = [
-            'operational_status' => $service->operational_status,
-        ];
-
-        $service->update([
-            'operational_status' => $data['operational_status'],
-        ]);
-
-        $auditService->record(
-            'service.operational_status.updated',
-            $service,
-            $before,
-            [
+        DB::transaction(function () use ($auditService, $data, $service): void {
+            $before = [
                 'operational_status' => $service->operational_status,
-            ],
-        );
+            ];
+
+            $service->updateOperationalStatus($data['operational_status']);
+
+            $auditService->record(
+                'service.operational_status.updated',
+                $service,
+                $before,
+                [
+                    'operational_status' => $service->operational_status,
+                ],
+            );
+        });
 
         return redirect()->route('mekanik.services.show', $service);
     }

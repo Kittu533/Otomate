@@ -26,4 +26,9 @@ class Customer extends Model
     {
         return $this->hasMany(Kendaraan::class);
     }
+
+    public function serviceReviews(): HasMany
+    {
+        return $this->hasMany(ServiceReview::class);
+    }
 }

@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Http\Controllers\Customer;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Customer\StoreServiceBookingRequest;
+use App\Models\ServiceBooking;
+use App\Services\AuditService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class ServiceBookingController extends Controller
+{
+    public function index(Request $request): View
+    {
+        return view('customer.bookings.index', [
+            'bookings' => ServiceBooking::query()
+                ->with('kendaraan')
+                ->whereHas('customer', fn ($query) => $query->where('user_id', $request->user()->id))
+                ->latest('id')
+                ->get(),
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        return view('customer.bookings.create', [
+            'kendaraans' => $request->user()->customer?->kendaraans()->orderBy('plat_nomor')->get() ?? collect(),
+        ]);
+    }
+
+    public function store(StoreServiceBookingRequest $request, AuditService $auditService): RedirectResponse
+    {
+        $customer = $request->user()->customer;
+        abort_unless($customer, 403);
+
+        abort_unless(
+            $customer->kendaraans()->whereKey($request->integer('kendaraan_id'))->exists(),
+            403,
+        );
+
+        $date = $request->string('preferred_date')->toString();
+        $time = $request->string('preferred_time')->toString();
+
+        $hasConflict = ServiceBooking::query()
+            ->whereDate('preferred_date', $date)
+            ->where('preferred_time', $time)
+            ->whereIn('status', ['requested', 'confirmed'])
+            ->exists();
+
+        if ($hasConflict) {
+            throw ValidationException::withMessages([
+                'preferred_time' => 'Slot booking sudah terpakai.',
+            ]);
+        }
+
+        $booking = ServiceBooking::create([
+            'customer_id' => $customer->id,
+            'kendaraan_id' => $request->integer('kendaraan_id'),
+            'preferred_date' => $date,
+            'preferred_time' => $time,
+            'complaint' => $request->string('complaint')->toString(),
+            'status' => 'requested',
+        ]);
+
+        $auditService->record(
+            'service_booking.created',
+            $booking,
+            [],
+            [
+                'customer_id' => $booking->customer_id,
+                'kendaraan_id' => $booking->kendaraan_id,
+                'preferred_date' => $booking->preferred_date?->toDateString(),
+                'preferred_time' => $booking->preferred_time,
+                'status' => $booking->status,
+            ],
+        );
+
+        return redirect()->route('customer.bookings.index');
+    }
+
+    public function cancel(Request $request, ServiceBooking $booking, AuditService $auditService): RedirectResponse
+    {
+        $customer = $request->user()->customer;
+        abort_unless($customer, 403);
+        abort_unless($booking->customer_id === $customer->id, 403);
+        abort_unless(in_array($booking->status, ['requested', 'confirmed'], true), 403);
+
+        $before = [
+            'status' => $booking->status,
+        ];
+
+        $booking->update([
+            'status' => 'cancelled',
+        ]);
+
+        $auditService->record(
+            'service_booking.cancelled',
+            $booking,
+            $before,
+            [
+                'status' => $booking->status,
+            ],
+        );
+
+        return redirect()->route('customer.bookings.index');
+    }
+}

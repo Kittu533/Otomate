@@ -2,6 +2,12 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\AdminLogin;
+use App\Filament\Widgets\LowStockAlertWidget;
+use App\Filament\Widgets\MekanikPerformanceWidget;
+use App\Filament\Widgets\OwnerRevenueWidget;
+use App\Filament\Widgets\OwnerTrendChartWidget;
+use App\Filament\Widgets\OwnerTrendWidget;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -27,7 +33,7 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(AdminLogin::class)
             ->colors([
                 'primary' => Color::Amber,
             ])
@@ -40,6 +46,11 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 AccountWidget::class,
                 FilamentInfoWidget::class,
+                LowStockAlertWidget::class,
+                OwnerRevenueWidget::class,
+                OwnerTrendChartWidget::class,
+                OwnerTrendWidget::class,
+                MekanikPerformanceWidget::class,
             ])
             ->middleware([
                 EncryptCookies::class,

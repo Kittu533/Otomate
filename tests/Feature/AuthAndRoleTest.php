@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\AuditLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class AuthAndRoleTest extends TestCase
@@ -102,5 +104,45 @@ class AuthAndRoleTest extends TestCase
                 'password' => 'password',
             ])
             ->assertRedirect(route('mekanik.dashboard'));
+    }
+
+    public function test_login_is_rate_limited_after_repeated_failed_attempts(): void
+    {
+        $email = 'locked@example.test';
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->from('/login')
+                ->post('/login', [
+                    'email' => $email,
+                    'password' => 'wrong-password',
+                ])
+                ->assertRedirect('/login');
+        }
+
+        $response = $this->from('/login')
+            ->post('/login', [
+                'email' => $email,
+                'password' => 'wrong-password',
+            ]);
+
+        $response
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors('email');
+
+        $this->assertStringContainsString(
+            'Terlalu banyak percobaan login',
+            session('errors')->first('email'),
+        );
+
+        $audit = AuditLog::query()
+            ->where('action', 'auth.login_locked')
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertNull($audit->actor_user_id);
+        $this->assertSame($email, $audit->after_data['email']);
+        $this->assertSame(5, $audit->after_data['attempts']);
+
+        RateLimiter::clear(strtolower($email).'|127.0.0.1');
     }
 }

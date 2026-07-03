@@ -8,7 +8,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-stone-100 text-stone-900">
-    <main class="mx-auto flex min-h-screen w-full max-w-md items-center justify-center px-6 py-10">
+    <main class="@yield('main_class', 'mx-auto flex min-h-screen w-full max-w-md items-center justify-center px-6 py-10')">
         @yield('content')
     </main>
 </body>

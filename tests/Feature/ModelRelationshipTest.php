@@ -8,8 +8,10 @@ use App\Models\Kategori;
 use App\Models\Kendaraan;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
 use App\Models\Service;
 use App\Models\Stok;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -78,6 +80,23 @@ class ModelRelationshipTest extends TestCase
             'status' => 'lunas',
         ]);
 
+        $supplier = Supplier::create([
+            'name' => 'PT Supplier Oli',
+            'is_active' => true,
+        ]);
+
+        $purchaseOrder = PurchaseOrder::create([
+            'supplier_id' => $supplier->id,
+            'tanggal' => now()->toDateString(),
+            'status' => 'draft',
+        ]);
+
+        $purchaseOrderItem = $purchaseOrder->items()->create([
+            'product_id' => $product->id,
+            'qty' => 3,
+            'harga_beli' => 50000,
+        ]);
+
         $audit = AuditLog::create([
             'actor_user_id' => $mekanik->id,
             'action' => 'service.submitted',
@@ -88,7 +107,9 @@ class ModelRelationshipTest extends TestCase
         $this->assertTrue($kendaraan->services->first()->is($service));
         $this->assertTrue($kategori->products->first()->is($product));
         $this->assertTrue($product->stok->is($stok));
+        $this->assertTrue($product->purchaseOrderItems->first()->is($purchaseOrderItem));
         $this->assertTrue($service->payments->first()->is($payment));
+        $this->assertTrue($supplier->purchaseOrders->first()->is($purchaseOrder));
         $this->assertTrue($mekanik->auditLogs->first()->is($audit));
     }
 }

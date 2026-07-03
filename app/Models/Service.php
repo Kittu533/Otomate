@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Service extends Model
 {
@@ -13,9 +14,11 @@ class Service extends Model
     protected $fillable = [
         'kendaraan_id',
         'mekanik_id',
+        'assigned_mekanik_id',
         'tanggal',
         'keluhan',
         'status',
+        'operational_status',
         'odometer_saat_service',
         'total_biaya',
     ];
@@ -39,6 +42,11 @@ class Service extends Model
         return $this->belongsTo(User::class, 'mekanik_id');
     }
 
+    public function assignedMekanik(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_mekanik_id');
+    }
+
     public function serviceDetails(): HasMany
     {
         return $this->hasMany(ServiceDetail::class);
@@ -47,5 +55,15 @@ class Service extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(Transaction::class);
+    }
+
+    public function review(): HasOne
+    {
+        return $this->hasOne(ServiceReview::class);
     }
 }

@@ -1,0 +1,256 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\ServiceBookings\Pages\ListServiceBookings;
+use App\Models\AuditLog;
+use App\Models\Customer;
+use App\Models\Kendaraan;
+use App\Models\Service;
+use App\Models\ServiceBooking;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class ServiceBookingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_customer_can_create_booking_for_own_vehicle(): void
+    {
+        [$customerUser, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+
+        $this->actingAs($customerUser)
+            ->post(route('customer.bookings.store'), [
+                'kendaraan_id' => $kendaraan->id,
+                'preferred_date' => now()->addDay()->toDateString(),
+                'preferred_time' => '09:00',
+                'complaint' => 'Servis rutin',
+            ])
+            ->assertRedirect(route('customer.bookings.index'));
+
+        $booking = ServiceBooking::query()->firstOrFail();
+
+        $this->assertSame($kendaraan->customer_id, $booking->customer_id);
+        $this->assertSame($kendaraan->id, $booking->kendaraan_id);
+        $this->assertSame('requested', $booking->status);
+        $this->assertSame('Servis rutin', $booking->complaint);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $customerUser->id,
+            'action' => 'service_booking.created',
+            'subject_type' => 'ServiceBooking',
+            'subject_id' => $booking->id,
+        ]);
+    }
+
+    public function test_customer_cannot_create_booking_for_other_vehicle(): void
+    {
+        [$customerUser] = $this->makeCustomerVehicle('customer-a@example.test');
+        [, $kendaraanOther] = $this->makeCustomerVehicle('customer-b@example.test');
+
+        $this->actingAs($customerUser)
+            ->post(route('customer.bookings.store'), [
+                'kendaraan_id' => $kendaraanOther->id,
+                'preferred_date' => now()->addDay()->toDateString(),
+                'preferred_time' => '09:00',
+                'complaint' => 'Bukan kendaraan saya',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_customer_cannot_create_booking_on_taken_slot(): void
+    {
+        [$customerUser, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+        [, $kendaraanOther] = $this->makeCustomerVehicle('customer-b@example.test');
+
+        ServiceBooking::create([
+            'customer_id' => $kendaraanOther->customer_id,
+            'kendaraan_id' => $kendaraanOther->id,
+            'preferred_date' => now()->addDay()->toDateString(),
+            'preferred_time' => '09:00',
+            'complaint' => 'Sudah ada',
+            'status' => 'requested',
+        ]);
+
+        $this->actingAs($customerUser)
+            ->from(route('customer.bookings.create'))
+            ->post(route('customer.bookings.store'), [
+                'kendaraan_id' => $kendaraan->id,
+                'preferred_date' => now()->addDay()->toDateString(),
+                'preferred_time' => '09:00',
+                'complaint' => 'Bentrok slot',
+            ])
+            ->assertRedirect(route('customer.bookings.create'))
+            ->assertSessionHasErrors('preferred_time');
+    }
+
+    public function test_admin_can_confirm_and_reject_booking(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        [, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+
+        $booking = ServiceBooking::create([
+            'customer_id' => $kendaraan->customer_id,
+            'kendaraan_id' => $kendaraan->id,
+            'preferred_date' => now()->addDay()->toDateString(),
+            'preferred_time' => '09:00',
+            'complaint' => 'Servis rutin',
+            'status' => 'requested',
+        ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListServiceBookings::class)
+            ->callTableAction('confirm', $booking)
+            ->assertHasNoFormErrors();
+
+        $booking->refresh();
+        $this->assertSame('confirmed', $booking->status);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $admin->id,
+            'action' => 'service_booking.confirmed',
+            'subject_type' => 'ServiceBooking',
+            'subject_id' => $booking->id,
+        ]);
+
+        Livewire::test(ListServiceBookings::class)
+            ->callTableAction('reject', $booking)
+            ->assertHasNoFormErrors();
+
+        $booking->refresh();
+        $this->assertSame('rejected', $booking->status);
+        $audit = AuditLog::query()
+            ->where('action', 'service_booking.rejected')
+            ->where('subject_id', $booking->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertSame('confirmed', $audit->before_data['status']);
+        $this->assertSame('rejected', $audit->after_data['status']);
+    }
+
+    public function test_customer_can_cancel_own_booking(): void
+    {
+        [$customerUser, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+
+        $booking = ServiceBooking::create([
+            'customer_id' => $kendaraan->customer_id,
+            'kendaraan_id' => $kendaraan->id,
+            'preferred_date' => now()->addDay()->toDateString(),
+            'preferred_time' => '09:00',
+            'complaint' => 'Servis rutin',
+            'status' => 'requested',
+        ]);
+
+        $this->actingAs($customerUser)
+            ->post(route('customer.bookings.cancel', $booking))
+            ->assertRedirect(route('customer.bookings.index'));
+
+        $booking->refresh();
+
+        $this->assertSame('cancelled', $booking->status);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $customerUser->id,
+            'action' => 'service_booking.cancelled',
+            'subject_type' => 'ServiceBooking',
+            'subject_id' => $booking->id,
+        ]);
+    }
+
+    public function test_admin_can_convert_confirmed_booking_to_service(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        [, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+
+        $booking = ServiceBooking::create([
+            'customer_id' => $kendaraan->customer_id,
+            'kendaraan_id' => $kendaraan->id,
+            'preferred_date' => now()->addDay()->toDateString(),
+            'preferred_time' => '09:00',
+            'complaint' => 'Servis rutin',
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListServiceBookings::class)
+            ->callTableAction('convert_to_service', $booking, [
+                'assigned_mekanik_id' => $mekanik->id,
+            ])
+            ->assertHasNoFormErrors();
+
+        $booking->refresh();
+        $service = Service::query()->firstOrFail();
+
+        $this->assertSame('converted', $booking->status);
+        $this->assertSame($service->id, $booking->service_id);
+        $this->assertSame($kendaraan->id, $service->kendaraan_id);
+        $this->assertSame($mekanik->id, $service->assigned_mekanik_id);
+        $this->assertSame('draft', $service->status);
+        $this->assertSame('queued', $service->operational_status);
+        $this->assertSame('Servis rutin', $service->keluhan);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $admin->id,
+            'action' => 'service_booking.converted',
+            'subject_type' => 'ServiceBooking',
+            'subject_id' => $booking->id,
+        ]);
+    }
+
+    public function test_owner_cannot_access_service_booking_resource(): void
+    {
+        $owner = User::factory()->create([
+            'role' => 'owner',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($owner)
+            ->get('/admin/service-bookings')
+            ->assertForbidden();
+    }
+
+    /**
+     * @return array{0: User, 1: Kendaraan}
+     */
+    private function makeCustomerVehicle(string $email): array
+    {
+        $customerUser = User::factory()->create([
+            'email' => $email,
+            'role' => 'customer',
+            'is_active' => true,
+        ]);
+
+        $customer = Customer::create([
+            'user_id' => $customerUser->id,
+            'name' => 'Customer ' . $email,
+            'phone' => fake()->numerify('08##########'),
+            'address' => 'Jl. Bengkel 1',
+        ]);
+
+        $kendaraan = Kendaraan::create([
+            'customer_id' => $customer->id,
+            'jenis' => 'motor',
+            'merk' => 'Honda',
+            'model' => 'Beat',
+            'plat_nomor' => fake()->bothify('B #### ??'),
+            'tahun' => 2024,
+            'odometer_terakhir' => 1200,
+        ]);
+
+        return [$customerUser, $kendaraan];
+    }
+}

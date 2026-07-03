@@ -17,6 +17,8 @@ return new class extends Migration
             $table->decimal('nominal', 15, 2);
             $table->string('keterangan', 500);
             $table->date('tanggal');
+            $table->foreignId('service_id')->nullable()->constrained('services')->nullOnDelete();
+            $table->foreignId('payment_id')->nullable()->constrained('payments')->nullOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->boolean('is_void')->default(false);
             $table->foreignId('voided_by')->nullable()->constrained('users')->nullOnDelete();

@@ -14,6 +14,7 @@ class ServiceDetail extends Model
         'product_id',
         'qty',
         'harga_satuan',
+        'hpp_snapshot',
         'subtotal',
     ];
 
@@ -22,6 +23,7 @@ class ServiceDetail extends Model
         return [
             'qty' => 'integer',
             'harga_satuan' => 'decimal:2',
+            'hpp_snapshot' => 'decimal:2',
             'subtotal' => 'decimal:2',
         ];
     }

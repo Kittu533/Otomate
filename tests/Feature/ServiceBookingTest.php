@@ -395,6 +395,52 @@ class ServiceBookingTest extends TestCase
         $this->assertNull($booking->confirmed_capacity_snapshot);
     }
 
+    public function test_stale_confirm_action_cannot_overwrite_cancelled_booking(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        [, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+
+        $booking = ServiceBooking::create([
+            'customer_id' => $kendaraan->customer_id,
+            'kendaraan_id' => $kendaraan->id,
+            'preferred_date' => now()->addDay()->toDateString(),
+            'preferred_time' => '09:00',
+            'complaint' => 'Servis rutin',
+            'status' => 'requested',
+        ]);
+
+        $this->actingAs($admin);
+
+        $component = Livewire::test(ListServiceBookings::class)
+            ->mountTableAction('confirm', $booking)
+            ->setTableActionData([
+                'review_note' => 'Tetap konfirmasi.',
+            ]);
+
+        ServiceBooking::query()
+            ->whereKey($booking->id)
+            ->update(['status' => 'cancelled']);
+
+        $component->callMountedTableAction();
+
+        $booking->refresh();
+
+        $this->assertSame('cancelled', $booking->status);
+        $this->assertNull($booking->reviewed_by);
+        $this->assertNull($booking->reviewed_at);
+        $this->assertNull($booking->review_note);
+        $this->assertDatabaseMissing('audit_logs', [
+            'actor_user_id' => $admin->id,
+            'action' => 'service_booking.confirmed',
+            'subject_type' => 'ServiceBooking',
+            'subject_id' => $booking->id,
+        ]);
+    }
+
     public function test_admin_can_assign_confirmed_booking_to_service(): void
     {
         $admin = User::factory()->create([

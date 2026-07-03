@@ -63,43 +63,55 @@ class ServiceBookingResource extends Resource
                             $record->preferred_date?->toDateString() ?? '',
                             $record->preferred_time,
                         ), 10)->block(5, function () use ($data, $record, $slotService): void {
-                            if ($slotService->occupiedCount(
-                                $record->preferred_date?->toDateString() ?? '',
-                                $record->preferred_time,
-                            ) > $slotService->slotCapacity()) {
-                                throw ValidationException::withMessages([
-                                    'review_note' => 'Slot booking sudah penuh.',
+                            DB::transaction(function () use ($data, $record, $slotService): void {
+                                $booking = ServiceBooking::query()
+                                    ->lockForUpdate()
+                                    ->findOrFail($record->getKey());
+
+                                if ($booking->status !== 'requested') {
+                                    throw ValidationException::withMessages([
+                                        'review_note' => 'Booking sudah tidak bisa dikonfirmasi.',
+                                    ]);
+                                }
+
+                                if ($slotService->occupiedCount(
+                                    $booking->preferred_date?->toDateString() ?? '',
+                                    $booking->preferred_time,
+                                ) > $slotService->slotCapacity()) {
+                                    throw ValidationException::withMessages([
+                                        'review_note' => 'Slot booking sudah penuh.',
+                                    ]);
+                                }
+
+                                $before = [
+                                    'status' => $booking->status,
+                                    'reviewed_by' => $booking->reviewed_by,
+                                    'reviewed_at' => static::formatAuditTimestamp($booking->reviewed_at),
+                                    'review_note' => $booking->review_note,
+                                    'confirmed_capacity_snapshot' => $booking->confirmed_capacity_snapshot,
+                                ];
+
+                                $booking->update([
+                                    'status' => 'confirmed',
+                                    'reviewed_by' => auth()->id(),
+                                    'reviewed_at' => now(),
+                                    'review_note' => $data['review_note'],
+                                    'confirmed_capacity_snapshot' => $slotService->slotCapacity(),
                                 ]);
-                            }
 
-                            $before = [
-                                'status' => $record->status,
-                                'reviewed_by' => $record->reviewed_by,
-                                'reviewed_at' => static::formatAuditTimestamp($record->reviewed_at),
-                                'review_note' => $record->review_note,
-                                'confirmed_capacity_snapshot' => $record->confirmed_capacity_snapshot,
-                            ];
-
-                            $record->update([
-                                'status' => 'confirmed',
-                                'reviewed_by' => auth()->id(),
-                                'reviewed_at' => now(),
-                                'review_note' => $data['review_note'],
-                                'confirmed_capacity_snapshot' => $slotService->slotCapacity(),
-                            ]);
-
-                            app(AuditService::class)->record(
-                                'service_booking.confirmed',
-                                $record,
-                                $before,
-                                [
-                                    'status' => $record->status,
-                                    'reviewed_by' => $record->reviewed_by,
-                                    'reviewed_at' => $record->reviewed_at?->toDateTimeString(),
-                                    'review_note' => $record->review_note,
-                                    'confirmed_capacity_snapshot' => $record->confirmed_capacity_snapshot,
-                                ],
-                            );
+                                app(AuditService::class)->record(
+                                    'service_booking.confirmed',
+                                    $booking,
+                                    $before,
+                                    [
+                                        'status' => $booking->status,
+                                        'reviewed_by' => $booking->reviewed_by,
+                                        'reviewed_at' => $booking->reviewed_at?->toDateTimeString(),
+                                        'review_note' => $booking->review_note,
+                                        'confirmed_capacity_snapshot' => $booking->confirmed_capacity_snapshot,
+                                    ],
+                                );
+                            });
                         });
                     }),
                 Action::make('reject')
@@ -110,31 +122,43 @@ class ServiceBookingResource extends Resource
                             ->required(),
                     ])
                     ->action(function (ServiceBooking $record, array $data): void {
-                        $before = [
-                            'status' => $record->status,
-                            'reviewed_by' => $record->reviewed_by,
-                            'reviewed_at' => static::formatAuditTimestamp($record->reviewed_at),
-                            'review_note' => $record->review_note,
-                        ];
+                        DB::transaction(function () use ($data, $record): void {
+                            $booking = ServiceBooking::query()
+                                ->lockForUpdate()
+                                ->findOrFail($record->getKey());
 
-                        $record->update([
-                            'status' => 'rejected',
-                            'reviewed_by' => auth()->id(),
-                            'reviewed_at' => now(),
-                            'review_note' => $data['review_note'],
-                        ]);
+                            if (! in_array($booking->status, ['requested', 'confirmed'], true)) {
+                                throw ValidationException::withMessages([
+                                    'review_note' => 'Booking sudah tidak bisa ditolak.',
+                                ]);
+                            }
 
-                        app(AuditService::class)->record(
-                            'service_booking.rejected',
-                            $record,
-                            $before,
-                            [
-                                'status' => $record->status,
-                                'reviewed_by' => $record->reviewed_by,
-                                'reviewed_at' => $record->reviewed_at?->toDateTimeString(),
-                                'review_note' => $record->review_note,
-                            ],
-                        );
+                            $before = [
+                                'status' => $booking->status,
+                                'reviewed_by' => $booking->reviewed_by,
+                                'reviewed_at' => static::formatAuditTimestamp($booking->reviewed_at),
+                                'review_note' => $booking->review_note,
+                            ];
+
+                            $booking->update([
+                                'status' => 'rejected',
+                                'reviewed_by' => auth()->id(),
+                                'reviewed_at' => now(),
+                                'review_note' => $data['review_note'],
+                            ]);
+
+                            app(AuditService::class)->record(
+                                'service_booking.rejected',
+                                $booking,
+                                $before,
+                                [
+                                    'status' => $booking->status,
+                                    'reviewed_by' => $booking->reviewed_by,
+                                    'reviewed_at' => $booking->reviewed_at?->toDateTimeString(),
+                                    'review_note' => $booking->review_note,
+                                ],
+                            );
+                        });
                     }),
                 Action::make('assign')
                     ->label('Assign')

@@ -10,6 +10,7 @@ use App\Models\Service;
 use App\Models\ServiceBooking;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -161,6 +162,26 @@ class ServiceAssignmentTest extends TestCase
         }
     }
 
+    public function test_booking_timeline_timestamp_is_not_overwritten_on_repeat_sync(): void
+    {
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeService($mekanik);
+        $booking = $this->makeBookingForService($service, $mekanik);
+
+        $service->updateOperationalStatus('checked_in');
+        $booking->refresh();
+        $firstCheckInAt = $booking->check_in_at;
+
+        $booking->syncOperationalStatus('checked_in');
+        $booking->refresh();
+
+        $this->assertTrue($firstCheckInAt?->equalTo($booking->check_in_at));
+    }
+
     public function test_assigned_mekanik_cannot_skip_or_revert_operational_status(): void
     {
         $mekanik = User::factory()->create([
@@ -211,6 +232,59 @@ class ServiceAssignmentTest extends TestCase
         $service = $this->makeService($mekanik);
 
         $this->actingAs($mekanik)
+            ->post(route('mekanik.services.update-status', $service), [
+                'operational_status' => 'checked_in',
+            ])
+            ->assertRedirect(route('mekanik.services.show', $service));
+
+        $service->refresh();
+
+        $this->assertSame('checked_in', $service->operational_status);
+    }
+
+    public function test_service_update_operational_status_rejects_stale_current_state(): void
+    {
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeService($mekanik);
+        $staleService = Service::query()->findOrFail($service->id);
+        $currentService = Service::query()->findOrFail($service->id);
+
+        $currentService->updateOperationalStatus('checked_in');
+        $currentService->updateOperationalStatus('inspection');
+
+        try {
+            $staleService->updateOperationalStatus('checked_in');
+            $this->fail('Expected stale status update to be rejected.');
+        } catch (ValidationException) {
+        }
+
+        $service->refresh();
+
+        $this->assertSame('inspection', $service->operational_status);
+    }
+
+    public function test_original_mekanik_owner_can_update_operational_status_after_reassignment(): void
+    {
+        $mekanikAwal = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $mekanikBaru = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeService($mekanikAwal);
+        $service->update([
+            'assigned_mekanik_id' => $mekanikBaru->id,
+        ]);
+
+        $this->actingAs($mekanikAwal)
             ->post(route('mekanik.services.update-status', $service), [
                 'operational_status' => 'checked_in',
             ])

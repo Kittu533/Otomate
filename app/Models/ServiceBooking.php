@@ -107,7 +107,7 @@ class ServiceBooking extends Model
 
         $timelineField = self::TIMELINE_FIELDS[$status] ?? null;
 
-        if ($timelineField) {
+        if ($timelineField && $this->{$timelineField} === null) {
             $attributes[$timelineField] = now();
         }
 

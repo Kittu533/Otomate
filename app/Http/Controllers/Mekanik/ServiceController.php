@@ -158,21 +158,33 @@ class ServiceController extends Controller
         $data = $request->validated();
 
         DB::transaction(function () use ($auditService, $data, $service): void {
+            $lockedService = Service::query()
+                ->with('booking')
+                ->lockForUpdate()
+                ->findOrFail($service->id);
+
+            abort_unless(
+                in_array(auth()->id(), [$lockedService->mekanik_id, $lockedService->assigned_mekanik_id], true),
+                403,
+            );
+
             $before = [
-                'operational_status' => $service->operational_status,
+                'operational_status' => $lockedService->operational_status,
             ];
 
-            $service->updateOperationalStatus($data['operational_status']);
+            $lockedService->updateOperationalStatus($data['operational_status']);
 
             $auditService->record(
                 'service.operational_status.updated',
-                $service,
+                $lockedService,
                 $before,
                 [
-                    'operational_status' => $service->operational_status,
+                    'operational_status' => $lockedService->operational_status,
                 ],
             );
         });
+
+        $service->refresh();
 
         return redirect()->route('mekanik.services.show', $service);
     }

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Validation\ValidationException;
 
 class Service extends Model
 {
@@ -96,6 +97,22 @@ class Service extends Model
 
     public function updateOperationalStatus(string $status): void
     {
+        $currentStatus = static::query()
+            ->whereKey($this->getKey())
+            ->value('operational_status');
+
+        if ($currentStatus !== $this->operational_status) {
+            throw ValidationException::withMessages([
+                'operational_status' => 'Status operasional servis sudah berubah. Muat ulang data lalu coba lagi.',
+            ]);
+        }
+
+        if (! $this->canTransitionToOperationalStatus($status)) {
+            throw ValidationException::withMessages([
+                'operational_status' => 'Status operasional harus mengikuti alur pengerjaan servis.',
+            ]);
+        }
+
         $this->update([
             'operational_status' => $status,
         ]);
@@ -107,6 +124,7 @@ class Service extends Model
         }
 
         $booking->syncOperationalStatus($status);
+        $booking->refresh();
         $this->setRelation('booking', $booking);
     }
 }

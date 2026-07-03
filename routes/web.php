@@ -79,6 +79,7 @@ Route::middleware('auth')->group(function (): void {
         ->group(function (): void {
             Route::get('/', [ServiceBookingController::class, 'index'])->name('index');
             Route::get('/create', [ServiceBookingController::class, 'create'])->name('create');
+            Route::get('/{booking}', [ServiceBookingController::class, 'show'])->name('show');
             Route::post('/', [ServiceBookingController::class, 'store'])->name('store');
             Route::post('/{booking}/cancel', [ServiceBookingController::class, 'cancel'])->name('cancel');
         });

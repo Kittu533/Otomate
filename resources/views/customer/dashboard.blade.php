@@ -9,10 +9,14 @@
             <h1 class="mt-2 text-2xl font-semibold text-stone-900">Dashboard Customer</h1>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 sm:grid-cols-3">
             <article class="rounded-md border border-stone-200 px-4 py-4">
                 <p class="text-sm text-stone-600">Total Service</p>
                 <p class="mt-2 text-3xl font-semibold text-stone-900">{{ $serviceCount }}</p>
+            </article>
+            <article class="rounded-md border border-stone-200 px-4 py-4">
+                <p class="text-sm text-stone-600">Booking Aktif</p>
+                <p class="mt-2 text-3xl font-semibold text-stone-900">{{ $activeBookingCount }}</p>
             </article>
             <article class="rounded-md border border-stone-200 px-4 py-4">
                 <p class="text-sm text-stone-600">Reminder Service</p>

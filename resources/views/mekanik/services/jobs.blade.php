@@ -14,7 +14,7 @@
                 <article class="rounded-md border border-stone-200 px-4 py-3">
                     <p class="font-medium text-stone-900">{{ $service->kendaraan->customer->name }}</p>
                     <p class="text-sm text-stone-600">{{ $service->kendaraan->plat_nomor }} • {{ $service->keluhan }}</p>
-                    <p class="text-sm text-stone-600">Status: {{ $service->operational_status }}</p>
+                    <p class="text-sm text-stone-600">Status: {{ str($service->operational_status)->replace('_', ' ')->title() }} ({{ $service->operational_status }})</p>
                 </article>
             @empty
                 <p class="text-sm text-stone-600">Belum ada job untuk hari ini.</p>

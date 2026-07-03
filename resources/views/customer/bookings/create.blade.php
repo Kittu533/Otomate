@@ -7,6 +7,7 @@
         <div class="mb-6">
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Customer</p>
             <h1 class="mt-2 text-2xl font-semibold text-stone-900">Buat Booking Service</h1>
+            <p class="mt-1 text-sm text-stone-600">Booking baru masuk dengan status Requested dan bisa dipantau dari halaman detail booking.</p>
         </div>
 
         @if ($errors->any())

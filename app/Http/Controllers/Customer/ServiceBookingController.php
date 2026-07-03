@@ -19,7 +19,7 @@ class ServiceBookingController extends Controller
     {
         return view('customer.bookings.index', [
             'bookings' => ServiceBooking::query()
-                ->with('kendaraan')
+                ->with('kendaraan', 'assignedMekanik')
                 ->whereHas('customer', fn ($query) => $query->where('user_id', $request->user()->id))
                 ->latest('id')
                 ->get(),
@@ -30,6 +30,19 @@ class ServiceBookingController extends Controller
     {
         return view('customer.bookings.create', [
             'kendaraans' => $request->user()->customer?->kendaraans()->orderBy('plat_nomor')->get() ?? collect(),
+        ]);
+    }
+
+    public function show(Request $request, ServiceBooking $booking): View
+    {
+        $customer = $request->user()->customer;
+        abort_unless($customer, 403);
+        abort_unless($booking->customer_id === $customer->id, 403);
+
+        $booking->load('kendaraan', 'assignedMekanik');
+
+        return view('customer.bookings.show', [
+            'booking' => $booking,
         ]);
     }
 

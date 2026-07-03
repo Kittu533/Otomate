@@ -259,6 +259,115 @@ class ServiceBookingTest extends TestCase
             ->assertRedirect(route('customer.bookings.index'));
     }
 
+    public function test_customer_can_view_own_booking_detail_and_booking_index_links_to_it(): void
+    {
+        [$customerUser, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+
+        $mekanik = User::factory()->create([
+            'name' => 'Mekanik Siap',
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $booking = ServiceBooking::create([
+            'booking_code' => 'BK-2407001',
+            'customer_id' => $kendaraan->customer_id,
+            'kendaraan_id' => $kendaraan->id,
+            'preferred_date' => '2026-07-05',
+            'preferred_time' => '09:30',
+            'complaint' => 'Motor bergetar',
+            'status' => 'ready_for_pickup',
+            'review_note' => 'Unit sudah siap diambil.',
+            'assigned_mekanik_id' => $mekanik->id,
+            'ready_at' => '2026-07-05 12:00:00',
+        ]);
+
+        $this->actingAs($customerUser)
+            ->get(route('customer.bookings.index'))
+            ->assertOk()
+            ->assertSee('Ready For Pickup')
+            ->assertSee(route('customer.bookings.show', $booking), false)
+            ->assertSee('12:00');
+
+        $this->get(route('customer.bookings.show', $booking))
+            ->assertOk()
+            ->assertSee('BK-2407001')
+            ->assertSee('Ready For Pickup')
+            ->assertSee('2026-07-05')
+            ->assertSee('09:30')
+            ->assertSee('Unit sudah siap diambil.')
+            ->assertSee('Mekanik Siap');
+    }
+
+    public function test_customer_cannot_view_other_customers_booking_detail(): void
+    {
+        [$customerUser] = $this->makeCustomerVehicle('customer-a@example.test');
+        [, $kendaraanOther] = $this->makeCustomerVehicle('customer-b@example.test');
+
+        $booking = ServiceBooking::create([
+            'booking_code' => 'BK-2407002',
+            'customer_id' => $kendaraanOther->customer_id,
+            'kendaraan_id' => $kendaraanOther->id,
+            'preferred_date' => now()->addDay()->toDateString(),
+            'preferred_time' => '10:00',
+            'complaint' => 'Bukan booking saya',
+            'status' => 'requested',
+        ]);
+
+        $this->actingAs($customerUser)
+            ->get(route('customer.bookings.show', $booking))
+            ->assertForbidden();
+    }
+
+    public function test_mekanik_pages_show_pretty_operational_status_labels(): void
+    {
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $customer = Customer::create([
+            'name' => 'Budi Mekanik',
+            'phone' => fake()->numerify('08##########'),
+            'address' => 'Jl. Bengkel 1',
+        ]);
+
+        $kendaraan = Kendaraan::create([
+            'customer_id' => $customer->id,
+            'jenis' => 'motor',
+            'merk' => 'Honda',
+            'model' => 'Beat',
+            'plat_nomor' => 'B 4455 ZZ',
+            'tahun' => 2024,
+            'odometer_terakhir' => 1200,
+        ]);
+
+        $service = Service::create([
+            'kendaraan_id' => $kendaraan->id,
+            'mekanik_id' => $mekanik->id,
+            'assigned_mekanik_id' => $mekanik->id,
+            'tanggal' => now()->toDateString(),
+            'keluhan' => 'Servis rutin',
+            'status' => 'submitted',
+            'operational_status' => 'ready_for_pickup',
+            'odometer_saat_service' => 1400,
+            'total_biaya' => 0,
+        ]);
+
+        $this->actingAs($mekanik)
+            ->get(route('mekanik.dashboard'))
+            ->assertOk()
+            ->assertSee('Ready For Pickup');
+
+        $this->get(route('mekanik.jobs.index'))
+            ->assertOk()
+            ->assertSee('Ready For Pickup');
+
+        $this->get(route('mekanik.services.show', $service))
+            ->assertOk()
+            ->assertSee('Ready For Pickup');
+    }
+
     public function test_admin_can_confirm_and_reject_booking(): void
     {
         $admin = User::factory()->create([

@@ -8,6 +8,7 @@ use App\Models\Kategori;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\ServiceBooking;
 use App\Models\ServiceDetail;
 use App\Models\ServiceReminder;
 use App\Models\ServiceReminderRule;
@@ -28,13 +29,13 @@ class CustomerSelfServiceTest extends TestCase
             ->assertOk()
             ->assertSee($service->kendaraan->plat_nomor)
             ->assertSee('Servis rutin')
-            ->assertSee('in_progress');
+            ->assertSee('In Progress');
 
         $this->get(route('customer.services.show', $service))
             ->assertOk()
             ->assertSee($service->kendaraan->customer->name)
             ->assertSee($service->serviceDetails[0]->product->name)
-            ->assertSee('in_progress');
+            ->assertSee('In Progress');
 
         $this->get(route('customer.invoices.show', $service))
             ->assertOk()
@@ -59,6 +60,26 @@ class CustomerSelfServiceTest extends TestCase
     {
         [$customerUser, $service] = $this->makeCustomerService('customer-a@example.test');
         [, $serviceOther] = $this->makeCustomerService('customer-b@example.test');
+
+        ServiceBooking::create([
+            'booking_code' => 'BK-2407003',
+            'customer_id' => $service->kendaraan->customer->id,
+            'kendaraan_id' => $service->kendaraan_id,
+            'preferred_date' => now()->addDay()->toDateString(),
+            'preferred_time' => '09:00',
+            'complaint' => 'Booking aktif',
+            'status' => 'inspection',
+        ]);
+
+        ServiceBooking::create([
+            'booking_code' => 'BK-2407004',
+            'customer_id' => $service->kendaraan->customer->id,
+            'kendaraan_id' => $service->kendaraan_id,
+            'preferred_date' => now()->addDays(2)->toDateString(),
+            'preferred_time' => '10:00',
+            'complaint' => 'Booking selesai',
+            'status' => 'done',
+        ]);
 
         $rule = ServiceReminderRule::create([
             'name' => 'Motor 90 Hari',
@@ -90,6 +111,8 @@ class CustomerSelfServiceTest extends TestCase
         $this->actingAs($customerUser)
             ->get(route('customer.dashboard'))
             ->assertOk()
+            ->assertSee('Booking Aktif')
+            ->assertSee('1')
             ->assertSee('Reminder Service')
             ->assertSee('Waktunya service lagi')
             ->assertDontSee('Reminder orang lain');

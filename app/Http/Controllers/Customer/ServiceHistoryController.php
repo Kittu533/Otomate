@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Models\Service;
+use App\Models\ServiceBooking;
 use App\Models\ServiceReminder;
 use App\Models\ServiceReminderRule;
 use App\Services\ServiceReminderEvaluator;
@@ -45,8 +46,14 @@ class ServiceHistoryController extends Controller
             ->latest('id')
             ->get();
 
+        $activeBookingCount = ServiceBooking::query()
+            ->whereHas('customer', fn ($query) => $query->where('user_id', $request->user()->id))
+            ->whereIn('status', ServiceBooking::occupyingStatuses())
+            ->count();
+
         return view('customer.dashboard', [
             'serviceCount' => $services,
+            'activeBookingCount' => $activeBookingCount,
             'recommendations' => $recommendations,
             'reminders' => $reminders,
         ]);

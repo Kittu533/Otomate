@@ -66,4 +66,9 @@ class Service extends Model
     {
         return $this->hasOne(ServiceReview::class);
     }
+
+    public function booking(): HasOne
+    {
+        return $this->hasOne(ServiceBooking::class);
+    }
 }

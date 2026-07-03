@@ -7,16 +7,20 @@ use App\Models\Service;
 use App\Models\ServiceBooking;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Services\ServiceBookingSlotService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 
 class ServiceBookingResource extends Resource
@@ -46,32 +50,93 @@ class ServiceBookingResource extends Resource
             ->recordActions([
                 Action::make('confirm')
                     ->visible(fn (ServiceBooking $record): bool => $record->status === 'requested')
-                    ->action(function (ServiceBooking $record): void {
-                        $before = ['status' => $record->status];
-                        $record->update(['status' => 'confirmed']);
+                    ->schema([
+                        Textarea::make('review_note')
+                            ->label('Review Note')
+                            ->required(),
+                    ])
+                    ->action(function (ServiceBooking $record, array $data): void {
+                        $slotService = app(ServiceBookingSlotService::class);
 
-                        app(AuditService::class)->record(
-                            'service_booking.confirmed',
-                            $record,
-                            $before,
-                            ['status' => $record->status],
-                        );
+                        Cache::lock($slotService->lockKey(
+                            $record->preferred_date?->toDateString() ?? '',
+                            $record->preferred_time,
+                        ), 10)->block(5, function () use ($data, $record, $slotService): void {
+                            if ($slotService->occupiedCount(
+                                $record->preferred_date?->toDateString() ?? '',
+                                $record->preferred_time,
+                            ) > $slotService->slotCapacity()) {
+                                throw ValidationException::withMessages([
+                                    'review_note' => 'Slot booking sudah penuh.',
+                                ]);
+                            }
+
+                            $before = [
+                                'status' => $record->status,
+                                'reviewed_by' => $record->reviewed_by,
+                                'reviewed_at' => $record->reviewed_at,
+                                'review_note' => $record->review_note,
+                                'confirmed_capacity_snapshot' => $record->confirmed_capacity_snapshot,
+                            ];
+
+                            $record->update([
+                                'status' => 'confirmed',
+                                'reviewed_by' => auth()->id(),
+                                'reviewed_at' => now(),
+                                'review_note' => $data['review_note'],
+                                'confirmed_capacity_snapshot' => $slotService->slotCapacity(),
+                            ]);
+
+                            app(AuditService::class)->record(
+                                'service_booking.confirmed',
+                                $record,
+                                $before,
+                                [
+                                    'status' => $record->status,
+                                    'reviewed_by' => $record->reviewed_by,
+                                    'reviewed_at' => $record->reviewed_at?->toDateTimeString(),
+                                    'review_note' => $record->review_note,
+                                    'confirmed_capacity_snapshot' => $record->confirmed_capacity_snapshot,
+                                ],
+                            );
+                        });
                     }),
                 Action::make('reject')
                     ->visible(fn (ServiceBooking $record): bool => in_array($record->status, ['requested', 'confirmed'], true))
-                    ->action(function (ServiceBooking $record): void {
-                        $before = ['status' => $record->status];
-                        $record->update(['status' => 'rejected']);
+                    ->schema([
+                        Textarea::make('review_note')
+                            ->label('Review Note')
+                            ->required(),
+                    ])
+                    ->action(function (ServiceBooking $record, array $data): void {
+                        $before = [
+                            'status' => $record->status,
+                            'reviewed_by' => $record->reviewed_by,
+                            'reviewed_at' => $record->reviewed_at,
+                            'review_note' => $record->review_note,
+                        ];
+
+                        $record->update([
+                            'status' => 'rejected',
+                            'reviewed_by' => auth()->id(),
+                            'reviewed_at' => now(),
+                            'review_note' => $data['review_note'],
+                        ]);
 
                         app(AuditService::class)->record(
                             'service_booking.rejected',
                             $record,
                             $before,
-                            ['status' => $record->status],
+                            [
+                                'status' => $record->status,
+                                'reviewed_by' => $record->reviewed_by,
+                                'reviewed_at' => $record->reviewed_at?->toDateTimeString(),
+                                'review_note' => $record->review_note,
+                            ],
                         );
                     }),
-                Action::make('convert_to_service')
-                    ->label('Convert')
+                Action::make('assign')
+                    ->label('Assign')
                     ->visible(fn (ServiceBooking $record): bool => $record->status === 'confirmed' && $record->service_id === null)
                     ->schema([
                         Select::make('assigned_mekanik_id')
@@ -91,7 +156,7 @@ class ServiceBookingResource extends Resource
                             'assigned_mekanik_id' => (int) $data['assigned_mekanik_id'],
                             'tanggal' => $record->preferred_date,
                             'keluhan' => $record->complaint,
-                            'status' => 'draft',
+                            'status' => 'submitted',
                             'operational_status' => 'queued',
                             'odometer_saat_service' => $record->kendaraan?->odometer_terakhir,
                             'total_biaya' => 0,
@@ -99,20 +164,23 @@ class ServiceBookingResource extends Resource
 
                         $before = [
                             'status' => $record->status,
+                            'assigned_mekanik_id' => $record->assigned_mekanik_id,
                             'service_id' => $record->service_id,
                         ];
 
                         $record->update([
-                            'status' => 'converted',
+                            'status' => 'assigned',
+                            'assigned_mekanik_id' => (int) $data['assigned_mekanik_id'],
                             'service_id' => $service->id,
                         ]);
 
                         app(AuditService::class)->record(
-                            'service_booking.converted',
+                            'service_booking.assigned',
                             $record,
                             $before,
                             [
                                 'status' => $record->status,
+                                'assigned_mekanik_id' => $record->assigned_mekanik_id,
                                 'service_id' => $record->service_id,
                             ],
                         );

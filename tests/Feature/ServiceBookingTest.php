@@ -280,11 +280,17 @@ class ServiceBookingTest extends TestCase
         $this->actingAs($admin);
 
         Livewire::test(ListServiceBookings::class)
-            ->callTableAction('confirm', $booking)
+            ->callTableAction('confirm', $booking, [
+                'review_note' => 'Slot tersedia, lanjutkan.',
+            ])
             ->assertHasNoFormErrors();
 
         $booking->refresh();
         $this->assertSame('confirmed', $booking->status);
+        $this->assertSame($admin->id, $booking->reviewed_by);
+        $this->assertSame('Slot tersedia, lanjutkan.', $booking->review_note);
+        $this->assertNotNull($booking->reviewed_at);
+        $this->assertSame(1, $booking->confirmed_capacity_snapshot);
         $this->assertDatabaseHas('audit_logs', [
             'actor_user_id' => $admin->id,
             'action' => 'service_booking.confirmed',
@@ -293,11 +299,16 @@ class ServiceBookingTest extends TestCase
         ]);
 
         Livewire::test(ListServiceBookings::class)
-            ->callTableAction('reject', $booking)
+            ->callTableAction('reject', $booking, [
+                'review_note' => 'Bengkel penuh hari ini.',
+            ])
             ->assertHasNoFormErrors();
 
         $booking->refresh();
         $this->assertSame('rejected', $booking->status);
+        $this->assertSame($admin->id, $booking->reviewed_by);
+        $this->assertSame('Bengkel penuh hari ini.', $booking->review_note);
+        $this->assertNotNull($booking->reviewed_at);
         $audit = AuditLog::query()
             ->where('action', 'service_booking.rejected')
             ->where('subject_id', $booking->id)
@@ -336,7 +347,53 @@ class ServiceBookingTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_convert_confirmed_booking_to_service(): void
+    public function test_admin_cannot_confirm_booking_when_slot_is_over_capacity(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        [, $kendaraanA] = $this->makeCustomerVehicle('customer-a@example.test');
+        [, $kendaraanB] = $this->makeCustomerVehicle('customer-b@example.test');
+
+        config()->set('workshop.booking.slot_capacity', 1);
+
+        $date = now()->addDay()->toDateString();
+
+        ServiceBooking::create([
+            'customer_id' => $kendaraanA->customer_id,
+            'kendaraan_id' => $kendaraanA->id,
+            'preferred_date' => $date,
+            'preferred_time' => '09:00',
+            'complaint' => 'Sudah confirmed',
+            'status' => 'confirmed',
+        ]);
+
+        $booking = ServiceBooking::create([
+            'customer_id' => $kendaraanB->customer_id,
+            'kendaraan_id' => $kendaraanB->id,
+            'preferred_date' => $date,
+            'preferred_time' => '09:00',
+            'complaint' => 'Masih requested',
+            'status' => 'requested',
+        ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListServiceBookings::class)
+            ->callTableAction('confirm', $booking, [
+                'review_note' => 'Cek ulang kapasitas.',
+            ]);
+
+        $booking->refresh();
+
+        $this->assertSame('requested', $booking->status);
+        $this->assertNull($booking->reviewed_by);
+        $this->assertNull($booking->confirmed_capacity_snapshot);
+    }
+
+    public function test_admin_can_assign_confirmed_booking_to_service(): void
     {
         $admin = User::factory()->create([
             'role' => 'admin',
@@ -362,7 +419,7 @@ class ServiceBookingTest extends TestCase
         $this->actingAs($admin);
 
         Livewire::test(ListServiceBookings::class)
-            ->callTableAction('convert_to_service', $booking, [
+            ->callTableAction('assign', $booking, [
                 'assigned_mekanik_id' => $mekanik->id,
             ])
             ->assertHasNoFormErrors();
@@ -370,16 +427,18 @@ class ServiceBookingTest extends TestCase
         $booking->refresh();
         $service = Service::query()->firstOrFail();
 
-        $this->assertSame('converted', $booking->status);
+        $this->assertSame('assigned', $booking->status);
+        $this->assertSame($mekanik->id, $booking->assigned_mekanik_id);
         $this->assertSame($service->id, $booking->service_id);
         $this->assertSame($kendaraan->id, $service->kendaraan_id);
+        $this->assertSame($mekanik->id, $service->mekanik_id);
         $this->assertSame($mekanik->id, $service->assigned_mekanik_id);
-        $this->assertSame('draft', $service->status);
+        $this->assertSame('submitted', $service->status);
         $this->assertSame('queued', $service->operational_status);
         $this->assertSame('Servis rutin', $service->keluhan);
         $this->assertDatabaseHas('audit_logs', [
             'actor_user_id' => $admin->id,
-            'action' => 'service_booking.converted',
+            'action' => 'service_booking.assigned',
             'subject_type' => 'ServiceBooking',
             'subject_id' => $booking->id,
         ]);

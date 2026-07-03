@@ -45,6 +45,7 @@ class ServiceBooking extends Model
         return [
             'preferred_date' => 'date',
             'reviewed_at' => 'datetime',
+            'confirmed_capacity_snapshot' => 'integer',
             'check_in_at' => 'datetime',
             'inspection_at' => 'datetime',
             'started_at' => 'datetime',

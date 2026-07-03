@@ -18,6 +18,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
@@ -74,7 +75,7 @@ class ServiceBookingResource extends Resource
                             $before = [
                                 'status' => $record->status,
                                 'reviewed_by' => $record->reviewed_by,
-                                'reviewed_at' => $record->reviewed_at,
+                                'reviewed_at' => static::formatAuditTimestamp($record->reviewed_at),
                                 'review_note' => $record->review_note,
                                 'confirmed_capacity_snapshot' => $record->confirmed_capacity_snapshot,
                             ];
@@ -112,7 +113,7 @@ class ServiceBookingResource extends Resource
                         $before = [
                             'status' => $record->status,
                             'reviewed_by' => $record->reviewed_by,
-                            'reviewed_at' => $record->reviewed_at,
+                            'reviewed_at' => static::formatAuditTimestamp($record->reviewed_at),
                             'review_note' => $record->review_note,
                         ];
 
@@ -148,42 +149,68 @@ class ServiceBookingResource extends Resource
                             ]),
                     ])
                     ->action(function (ServiceBooking $record, array $data): void {
-                        $record->loadMissing('kendaraan');
+                        DB::transaction(function () use ($data, $record): void {
+                            $booking = ServiceBooking::query()
+                                ->with('kendaraan')
+                                ->lockForUpdate()
+                                ->findOrFail($record->getKey());
 
-                        $service = Service::create([
-                            'kendaraan_id' => $record->kendaraan_id,
-                            'mekanik_id' => (int) $data['assigned_mekanik_id'],
-                            'assigned_mekanik_id' => (int) $data['assigned_mekanik_id'],
-                            'tanggal' => $record->preferred_date,
-                            'keluhan' => $record->complaint,
-                            'status' => 'submitted',
-                            'operational_status' => 'queued',
-                            'odometer_saat_service' => $record->kendaraan?->odometer_terakhir,
-                            'total_biaya' => 0,
-                        ]);
+                            if ($booking->status !== 'confirmed' || $booking->service_id !== null) {
+                                throw ValidationException::withMessages([
+                                    'assigned_mekanik_id' => 'Booking sudah tidak bisa di-assign.',
+                                ]);
+                            }
 
-                        $before = [
-                            'status' => $record->status,
-                            'assigned_mekanik_id' => $record->assigned_mekanik_id,
-                            'service_id' => $record->service_id,
-                        ];
+                            $service = Service::create([
+                                'kendaraan_id' => $booking->kendaraan_id,
+                                'mekanik_id' => (int) $data['assigned_mekanik_id'],
+                                'assigned_mekanik_id' => (int) $data['assigned_mekanik_id'],
+                                'tanggal' => $booking->preferred_date,
+                                'keluhan' => $booking->complaint,
+                                'status' => 'submitted',
+                                'operational_status' => 'queued',
+                                'odometer_saat_service' => $booking->kendaraan?->odometer_terakhir,
+                                'total_biaya' => 0,
+                            ]);
 
-                        $record->update([
-                            'status' => 'assigned',
-                            'assigned_mekanik_id' => (int) $data['assigned_mekanik_id'],
-                            'service_id' => $service->id,
-                        ]);
+                            app(AuditService::class)->record(
+                                'service.submitted',
+                                $service,
+                                [],
+                                [
+                                    'kendaraan_id' => $service->kendaraan_id,
+                                    'mekanik_id' => $service->mekanik_id,
+                                    'assigned_mekanik_id' => $service->assigned_mekanik_id,
+                                    'status' => $service->status,
+                                    'operational_status' => $service->operational_status,
+                                    'odometer_saat_service' => $service->odometer_saat_service,
+                                    'total_biaya' => number_format((float) $service->total_biaya, 2, '.', ''),
+                                ],
+                            );
 
-                        app(AuditService::class)->record(
-                            'service_booking.assigned',
-                            $record,
-                            $before,
-                            [
-                                'status' => $record->status,
-                                'assigned_mekanik_id' => $record->assigned_mekanik_id,
-                                'service_id' => $record->service_id,
-                            ],
-                        );
+                            $before = [
+                                'status' => $booking->status,
+                                'assigned_mekanik_id' => $booking->assigned_mekanik_id,
+                                'service_id' => $booking->service_id,
+                            ];
+
+                            $booking->update([
+                                'status' => 'assigned',
+                                'assigned_mekanik_id' => (int) $data['assigned_mekanik_id'],
+                                'service_id' => $service->id,
+                            ]);
+
+                            app(AuditService::class)->record(
+                                'service_booking.assigned',
+                                $booking,
+                                $before,
+                                [
+                                    'status' => $booking->status,
+                                    'assigned_mekanik_id' => $booking->assigned_mekanik_id,
+                                    'service_id' => $booking->service_id,
+                                ],
+                            );
+                        });
                     }),
             ]);
     }
@@ -213,5 +240,14 @@ class ServiceBookingResource extends Resource
     private static function isAdmin(): bool
     {
         return auth()->user()?->role === 'admin';
+    }
+
+    private static function formatAuditTimestamp(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return $value->toDateTimeString();
     }
 }

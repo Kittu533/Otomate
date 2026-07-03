@@ -316,6 +316,8 @@ class ServiceBookingTest extends TestCase
             ->firstOrFail();
 
         $this->assertSame('confirmed', $audit->before_data['status']);
+        $this->assertIsString($audit->before_data['reviewed_at']);
+        $this->assertIsString($audit->after_data['reviewed_at']);
         $this->assertSame('rejected', $audit->after_data['status']);
     }
 
@@ -442,6 +444,102 @@ class ServiceBookingTest extends TestCase
             'subject_type' => 'ServiceBooking',
             'subject_id' => $booking->id,
         ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $admin->id,
+            'action' => 'service.submitted',
+            'subject_type' => 'Service',
+            'subject_id' => $service->id,
+        ]);
+    }
+
+    public function test_admin_cannot_assign_booking_to_inactive_mekanik(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $inactiveMekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => false,
+        ]);
+
+        [, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+
+        $booking = ServiceBooking::create([
+            'customer_id' => $kendaraan->customer_id,
+            'kendaraan_id' => $kendaraan->id,
+            'preferred_date' => now()->addDay()->toDateString(),
+            'preferred_time' => '09:00',
+            'complaint' => 'Servis rutin',
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListServiceBookings::class)
+            ->callTableAction('assign', $booking, [
+                'assigned_mekanik_id' => $inactiveMekanik->id,
+            ])
+            ->assertHasFormErrors(['assigned_mekanik_id']);
+
+        $this->assertSame(0, Service::query()->count());
+    }
+
+    public function test_admin_cannot_assign_booking_that_already_has_service(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $mekanikAwal = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        [, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+
+        $booking = ServiceBooking::create([
+            'customer_id' => $kendaraan->customer_id,
+            'kendaraan_id' => $kendaraan->id,
+            'preferred_date' => now()->addDay()->toDateString(),
+            'preferred_time' => '09:00',
+            'complaint' => 'Servis rutin',
+            'status' => 'confirmed',
+        ]);
+
+        $existingService = Service::create([
+            'kendaraan_id' => $kendaraan->id,
+            'mekanik_id' => $mekanikAwal->id,
+            'assigned_mekanik_id' => $mekanikAwal->id,
+            'tanggal' => $booking->preferred_date,
+            'keluhan' => $booking->complaint,
+            'status' => 'submitted',
+            'operational_status' => 'queued',
+            'odometer_saat_service' => $kendaraan->odometer_terakhir,
+            'total_biaya' => 0,
+        ]);
+
+        ServiceBooking::query()
+            ->whereKey($booking->id)
+            ->update([
+                'status' => 'assigned',
+                'assigned_mekanik_id' => $mekanikAwal->id,
+                'service_id' => $existingService->id,
+            ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListServiceBookings::class)
+            ->assertTableActionHidden('assign', $booking);
+
+        $booking->refresh();
+
+        $this->assertSame(1, Service::query()->count());
+        $this->assertSame('assigned', $booking->status);
+        $this->assertSame($existingService->id, $booking->service_id);
+        $this->assertSame($mekanikAwal->id, $booking->assigned_mekanik_id);
     }
 
     public function test_owner_cannot_access_service_booking_resource(): void

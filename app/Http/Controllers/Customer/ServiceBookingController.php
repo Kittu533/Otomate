@@ -7,6 +7,7 @@ use App\Http\Requests\Customer\StoreServiceBookingRequest;
 use App\Models\ServiceBooking;
 use App\Services\AuditService;
 use App\Services\ServiceBookingSlotService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -49,32 +50,39 @@ class ServiceBookingController extends Controller
         $date = $request->string('preferred_date')->toString();
         $time = $request->string('preferred_time')->toString();
 
-        if ($slotService->isFull($date, $time)) {
-            throw ValidationException::withMessages([
-                'preferred_time' => 'Slot booking sudah penuh.',
-            ]);
-        }
+        $booking = Cache::lock($slotService->lockKey($date, $time), 10)->block(
+            5,
+            function () use ($auditService, $customer, $date, $request, $slotService, $time): ServiceBooking {
+                if ($slotService->isFull($date, $time)) {
+                    throw ValidationException::withMessages([
+                        'preferred_time' => 'Slot booking sudah penuh.',
+                    ]);
+                }
 
-        $booking = ServiceBooking::create([
-            'customer_id' => $customer->id,
-            'kendaraan_id' => $request->integer('kendaraan_id'),
-            'preferred_date' => $date,
-            'preferred_time' => $time,
-            'complaint' => $request->string('complaint')->toString(),
-            'status' => 'requested',
-        ]);
+                $booking = ServiceBooking::create([
+                    'customer_id' => $customer->id,
+                    'kendaraan_id' => $request->integer('kendaraan_id'),
+                    'preferred_date' => $date,
+                    'preferred_time' => $time,
+                    'complaint' => $request->string('complaint')->toString(),
+                    'status' => 'requested',
+                ]);
 
-        $auditService->record(
-            'service_booking.created',
-            $booking,
-            [],
-            [
-                'customer_id' => $booking->customer_id,
-                'kendaraan_id' => $booking->kendaraan_id,
-                'preferred_date' => $booking->preferred_date?->toDateString(),
-                'preferred_time' => $booking->preferred_time,
-                'status' => $booking->status,
-            ],
+                $auditService->record(
+                    'service_booking.created',
+                    $booking,
+                    [],
+                    [
+                        'customer_id' => $booking->customer_id,
+                        'kendaraan_id' => $booking->kendaraan_id,
+                        'preferred_date' => $booking->preferred_date?->toDateString(),
+                        'preferred_time' => $booking->preferred_time,
+                        'status' => $booking->status,
+                    ],
+                );
+
+                return $booking;
+            },
         );
 
         return redirect()->route('customer.bookings.index');

@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 class ServiceBooking extends Model
 {
@@ -49,6 +51,13 @@ class ServiceBooking extends Model
             'ready_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
+    }
+
+    protected function preferredDate(): Attribute
+    {
+        return Attribute::make(
+            set: fn ($value) => $value ? Carbon::parse($value)->toDateString() : null,
+        );
     }
 
     public static function occupyingStatuses(): array

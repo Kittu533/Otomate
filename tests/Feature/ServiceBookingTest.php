@@ -10,6 +10,8 @@ use App\Models\Service;
 use App\Models\ServiceBooking;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -148,6 +150,113 @@ class ServiceBookingTest extends TestCase
             ])
             ->assertRedirect(route('customer.bookings.create'))
             ->assertSessionHasErrors('preferred_time');
+    }
+
+    public function test_customer_can_create_booking_when_capacity_is_two_and_one_slot_is_taken(): void
+    {
+        [$customerUser, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+        [, $kendaraanOther] = $this->makeCustomerVehicle('customer-b@example.test');
+
+        config()->set('workshop.booking.slot_capacity', 2);
+
+        $date = now()->addDay()->toDateString();
+
+        ServiceBooking::create([
+            'customer_id' => $kendaraanOther->customer_id,
+            'kendaraan_id' => $kendaraanOther->id,
+            'preferred_date' => $date,
+            'preferred_time' => '09:00',
+            'complaint' => 'Antrian 1',
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($customerUser)
+            ->post(route('customer.bookings.store'), [
+                'kendaraan_id' => $kendaraan->id,
+                'preferred_date' => $date,
+                'preferred_time' => '09:00',
+                'complaint' => 'Antrian 2',
+            ])
+            ->assertRedirect(route('customer.bookings.index'));
+
+        $this->assertSame(2, ServiceBooking::query()->count());
+    }
+
+    public function test_customer_can_create_booking_when_existing_bookings_are_not_occupying(): void
+    {
+        [$customerUser, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+        [, $kendaraanOtherA] = $this->makeCustomerVehicle('customer-b@example.test');
+        [, $kendaraanOtherB] = $this->makeCustomerVehicle('customer-c@example.test');
+
+        config()->set('workshop.booking.slot_capacity', 1);
+
+        $date = now()->addDay()->toDateString();
+
+        ServiceBooking::create([
+            'customer_id' => $kendaraanOtherA->customer_id,
+            'kendaraan_id' => $kendaraanOtherA->id,
+            'preferred_date' => $date,
+            'preferred_time' => '09:00',
+            'complaint' => 'Batal',
+            'status' => 'cancelled',
+        ]);
+
+        ServiceBooking::create([
+            'customer_id' => $kendaraanOtherB->customer_id,
+            'kendaraan_id' => $kendaraanOtherB->id,
+            'preferred_date' => $date,
+            'preferred_time' => '09:00',
+            'complaint' => 'Tolak',
+            'status' => 'rejected',
+        ]);
+
+        $this->actingAs($customerUser)
+            ->post(route('customer.bookings.store'), [
+                'kendaraan_id' => $kendaraan->id,
+                'preferred_date' => $date,
+                'preferred_time' => '09:00',
+                'complaint' => 'Slot masih kosong',
+            ])
+            ->assertRedirect(route('customer.bookings.index'));
+
+        $booking = ServiceBooking::query()
+            ->where('customer_id', $kendaraan->customer_id)
+            ->where('preferred_time', '09:00')
+            ->where('status', 'requested')
+            ->firstOrFail();
+
+        $this->assertSame($date, $booking->preferred_date?->toDateString());
+    }
+
+    public function test_customer_booking_uses_slot_lock_during_creation(): void
+    {
+        [$customerUser, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+
+        $date = now()->addDay()->toDateString();
+        $time = '09:00';
+        $lockKey = sprintf('service-booking-slot:%s:%s', $date, $time);
+
+        $lock = \Mockery::mock(Lock::class);
+        $lock->shouldReceive('block')
+            ->once()
+            ->with(5, \Closure::class)
+            ->andReturnUsing(function (int $seconds, \Closure $callback) {
+                return $callback();
+            });
+
+        Cache::shouldReceive('lock')
+            ->once()
+            ->with($lockKey, 10)
+            ->andReturn($lock);
+
+        $this->actingAs($customerUser)
+            ->post(route('customer.bookings.store'), [
+                'kendaraan_id' => $kendaraan->id,
+                'preferred_date' => $date,
+                'preferred_time' => $time,
+                'complaint' => 'Butuh lock',
+            ])
+            ->assertRedirect(route('customer.bookings.index'));
     }
 
     public function test_admin_can_confirm_and_reject_booking(): void

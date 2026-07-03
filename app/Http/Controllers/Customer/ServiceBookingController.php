@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Customer\StoreServiceBookingRequest;
 use App\Models\ServiceBooking;
 use App\Services\AuditService;
+use App\Services\ServiceBookingSlotService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -31,7 +32,11 @@ class ServiceBookingController extends Controller
         ]);
     }
 
-    public function store(StoreServiceBookingRequest $request, AuditService $auditService): RedirectResponse
+    public function store(
+        StoreServiceBookingRequest $request,
+        AuditService $auditService,
+        ServiceBookingSlotService $slotService,
+    ): RedirectResponse
     {
         $customer = $request->user()->customer;
         abort_unless($customer, 403);
@@ -44,15 +49,9 @@ class ServiceBookingController extends Controller
         $date = $request->string('preferred_date')->toString();
         $time = $request->string('preferred_time')->toString();
 
-        $hasConflict = ServiceBooking::query()
-            ->whereDate('preferred_date', $date)
-            ->where('preferred_time', $time)
-            ->whereIn('status', ['requested', 'confirmed'])
-            ->exists();
-
-        if ($hasConflict) {
+        if ($slotService->isFull($date, $time)) {
             throw ValidationException::withMessages([
-                'preferred_time' => 'Slot booking sudah terpakai.',
+                'preferred_time' => 'Slot booking sudah penuh.',
             ]);
         }
 

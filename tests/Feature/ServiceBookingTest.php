@@ -10,6 +10,7 @@ use App\Models\Service;
 use App\Models\ServiceBooking;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -64,6 +65,8 @@ class ServiceBookingTest extends TestCase
         [$customerUser, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
         [, $kendaraanOther] = $this->makeCustomerVehicle('customer-b@example.test');
 
+        config()->set('workshop.booking.slot_capacity', 1);
+
         ServiceBooking::create([
             'customer_id' => $kendaraanOther->customer_id,
             'kendaraan_id' => $kendaraanOther->id,
@@ -80,6 +83,68 @@ class ServiceBookingTest extends TestCase
                 'preferred_date' => now()->addDay()->toDateString(),
                 'preferred_time' => '09:00',
                 'complaint' => 'Bentrok slot',
+            ])
+            ->assertRedirect(route('customer.bookings.create'))
+            ->assertSessionHasErrors('preferred_time');
+    }
+
+    public function test_customer_cannot_create_booking_in_past(): void
+    {
+        [$customerUser, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+
+        Carbon::setTestNow('2026-07-04 10:00:00');
+
+        try {
+            $this->actingAs($customerUser)
+                ->from(route('customer.bookings.create'))
+                ->post(route('customer.bookings.store'), [
+                    'kendaraan_id' => $kendaraan->id,
+                    'preferred_date' => '2026-07-03',
+                    'preferred_time' => '09:00',
+                    'complaint' => 'Tanggal lewat',
+                ])
+                ->assertRedirect(route('customer.bookings.create'))
+                ->assertSessionHasErrors('preferred_date');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_customer_cannot_create_booking_when_slot_capacity_is_full_for_occupied_statuses(): void
+    {
+        [$customerUser, $kendaraan] = $this->makeCustomerVehicle('customer-a@example.test');
+        [, $kendaraanOtherA] = $this->makeCustomerVehicle('customer-b@example.test');
+        [, $kendaraanOtherB] = $this->makeCustomerVehicle('customer-c@example.test');
+
+        config()->set('workshop.booking.slot_capacity', 2);
+
+        $date = now()->addDay()->toDateString();
+
+        ServiceBooking::create([
+            'customer_id' => $kendaraanOtherA->customer_id,
+            'kendaraan_id' => $kendaraanOtherA->id,
+            'preferred_date' => $date,
+            'preferred_time' => '09:00',
+            'complaint' => 'Antrian 1',
+            'status' => 'inspection',
+        ]);
+
+        ServiceBooking::create([
+            'customer_id' => $kendaraanOtherB->customer_id,
+            'kendaraan_id' => $kendaraanOtherB->id,
+            'preferred_date' => $date,
+            'preferred_time' => '09:00',
+            'complaint' => 'Antrian 2',
+            'status' => 'ready_for_pickup',
+        ]);
+
+        $this->actingAs($customerUser)
+            ->from(route('customer.bookings.create'))
+            ->post(route('customer.bookings.store'), [
+                'kendaraan_id' => $kendaraan->id,
+                'preferred_date' => $date,
+                'preferred_time' => '09:00',
+                'complaint' => 'Kapasitas penuh',
             ])
             ->assertRedirect(route('customer.bookings.create'))
             ->assertSessionHasErrors('preferred_time');

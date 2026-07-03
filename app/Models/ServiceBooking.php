@@ -7,7 +7,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ServiceBooking extends Model
 {
+    public const OCCUPYING_STATUSES = [
+        'requested',
+        'confirmed',
+        'assigned',
+        'checked_in',
+        'inspection',
+        'in_progress',
+        'ready_for_pickup',
+    ];
+
     protected $fillable = [
+        'booking_code',
         'customer_id',
         'kendaraan_id',
         'preferred_date',
@@ -15,13 +26,34 @@ class ServiceBooking extends Model
         'complaint',
         'status',
         'service_id',
+        'reviewed_by',
+        'reviewed_at',
+        'review_note',
+        'assigned_mekanik_id',
+        'confirmed_capacity_snapshot',
+        'check_in_at',
+        'inspection_at',
+        'started_at',
+        'ready_at',
+        'completed_at',
     ];
 
     protected function casts(): array
     {
         return [
             'preferred_date' => 'date',
+            'reviewed_at' => 'datetime',
+            'check_in_at' => 'datetime',
+            'inspection_at' => 'datetime',
+            'started_at' => 'datetime',
+            'ready_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
+    }
+
+    public static function occupyingStatuses(): array
+    {
+        return self::OCCUPYING_STATUSES;
     }
 
     public function customer(): BelongsTo
@@ -37,5 +69,15 @@ class ServiceBooking extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function assignedMekanik(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_mekanik_id');
     }
 }

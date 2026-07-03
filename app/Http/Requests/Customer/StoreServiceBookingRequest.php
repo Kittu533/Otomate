@@ -15,7 +15,7 @@ class StoreServiceBookingRequest extends FormRequest
     {
         return [
             'kendaraan_id' => ['required', 'integer', 'exists:kendaraans,id'],
-            'preferred_date' => ['required', 'date'],
+            'preferred_date' => ['required', 'date', 'after_or_equal:today'],
             'preferred_time' => ['required', 'date_format:H:i'],
             'complaint' => ['required', 'string', 'max:1000'],
         ];

@@ -36,4 +36,26 @@ class DatabaseSchemaTest extends TestCase
             $this->assertTrue(Schema::hasTable($table), "Missing table: {$table}");
         }
     }
+
+    public function test_service_bookings_table_has_capacity_and_timeline_columns(): void
+    {
+        foreach ([
+            'booking_code',
+            'reviewed_by',
+            'reviewed_at',
+            'review_note',
+            'assigned_mekanik_id',
+            'confirmed_capacity_snapshot',
+            'check_in_at',
+            'inspection_at',
+            'started_at',
+            'ready_at',
+            'completed_at',
+        ] as $column) {
+            $this->assertTrue(
+                Schema::hasColumn('service_bookings', $column),
+                "Missing service_bookings column: {$column}",
+            );
+        }
+    }
 }

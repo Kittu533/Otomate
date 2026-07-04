@@ -5,12 +5,29 @@
 @section('content')
     @php
         $timeline = collect([
-            ['label' => 'Checked In', 'at' => $booking->check_in_at],
-            ['label' => 'Inspection', 'at' => $booking->inspection_at],
-            ['label' => 'In Progress', 'at' => $booking->started_at],
-            ['label' => 'Ready For Pickup', 'at' => $booking->ready_at],
-            ['label' => 'Done', 'at' => $booking->completed_at],
-        ])->filter(fn (array $item) => $item['at']);
+            ['label' => 'Requested', 'detail' => $booking->created_at?->format('Y-m-d H:i') ?? '-'],
+            $booking->reviewed_at
+                ? ['label' => $booking->status === 'rejected' ? 'Rejected' : 'Confirmed', 'detail' => $booking->reviewed_at->format('Y-m-d H:i')]
+                : null,
+            $booking->assignedMekanik && ($booking->service_id || $booking->assigned_mekanik_id)
+                ? ['label' => 'Assigned', 'detail' => $booking->assignedMekanik->name]
+                : null,
+            $booking->check_in_at
+                ? ['label' => 'Checked In', 'detail' => $booking->check_in_at->format('Y-m-d H:i')]
+                : null,
+            $booking->inspection_at
+                ? ['label' => 'Inspection', 'detail' => $booking->inspection_at->format('Y-m-d H:i')]
+                : null,
+            $booking->started_at
+                ? ['label' => 'In Progress', 'detail' => $booking->started_at->format('Y-m-d H:i')]
+                : null,
+            $booking->ready_at
+                ? ['label' => 'Ready For Pickup', 'detail' => $booking->ready_at->format('Y-m-d H:i')]
+                : null,
+            $booking->completed_at
+                ? ['label' => 'Done', 'detail' => $booking->completed_at->format('Y-m-d H:i')]
+                : null,
+        ])->filter();
     @endphp
 
     <section class="w-full rounded-lg border border-stone-200 bg-white p-8 shadow-sm">
@@ -50,9 +67,8 @@
         <div class="mt-6 rounded-md border border-stone-200 px-4 py-3">
             <p class="text-sm font-semibold text-stone-900">Timeline</p>
             <div class="mt-3 space-y-2">
-                <p class="text-sm text-stone-600">Requested • {{ $booking->created_at?->format('Y-m-d H:i') ?? '-' }}</p>
                 @foreach ($timeline as $item)
-                    <p class="text-sm text-stone-600">{{ $item['label'] }} • {{ $item['at']->format('Y-m-d H:i') }}</p>
+                    <p class="text-sm text-stone-600">{{ $item['label'] }} • {{ $item['detail'] }}</p>
                 @endforeach
             </div>
         </div>

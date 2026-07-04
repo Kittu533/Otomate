@@ -8,6 +8,7 @@ use App\Models\ServiceBooking;
 use App\Services\AuditService;
 use App\Services\ServiceBookingSlotService;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -106,24 +107,35 @@ class ServiceBookingController extends Controller
         $customer = $request->user()->customer;
         abort_unless($customer, 403);
         abort_unless($booking->customer_id === $customer->id, 403);
-        abort_unless(in_array($booking->status, ['requested', 'confirmed'], true), 403);
 
-        $before = [
-            'status' => $booking->status,
-        ];
+        DB::transaction(function () use ($auditService, $booking, $customer): void {
+            $lockedBooking = ServiceBooking::query()
+                ->lockForUpdate()
+                ->findOrFail($booking->id);
 
-        $booking->update([
-            'status' => 'cancelled',
-        ]);
+            abort_unless($lockedBooking->customer_id === $customer->id, 403);
+            abort_unless(
+                in_array($lockedBooking->status, ['requested', 'confirmed'], true) && $lockedBooking->service_id === null,
+                403,
+            );
 
-        $auditService->record(
-            'service_booking.cancelled',
-            $booking,
-            $before,
-            [
-                'status' => $booking->status,
-            ],
-        );
+            $before = [
+                'status' => $lockedBooking->status,
+            ];
+
+            $lockedBooking->update([
+                'status' => 'cancelled',
+            ]);
+
+            $auditService->record(
+                'service_booking.cancelled',
+                $lockedBooking,
+                $before,
+                [
+                    'status' => $lockedBooking->status,
+                ],
+            );
+        });
 
         return redirect()->route('customer.bookings.index');
     }

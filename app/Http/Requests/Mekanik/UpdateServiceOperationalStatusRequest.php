@@ -10,7 +10,11 @@ class UpdateServiceOperationalStatusRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->role === 'mekanik';
+        $service = $this->route('service');
+
+        return $this->user()?->role === 'mekanik'
+            && $service instanceof Service
+            && $service->assigned_mekanik_id === $this->user()->id;
     }
 
     public function rules(): array

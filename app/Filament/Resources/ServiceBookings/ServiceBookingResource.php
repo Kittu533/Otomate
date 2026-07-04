@@ -174,6 +174,7 @@ class ServiceBookingResource extends Resource
                     ])
                     ->action(function (ServiceBooking $record, array $data): void {
                         DB::transaction(function () use ($data, $record): void {
+                            $assignedMekanikId = (int) $data['assigned_mekanik_id'];
                             $booking = ServiceBooking::query()
                                 ->with('kendaraan')
                                 ->lockForUpdate()
@@ -185,10 +186,22 @@ class ServiceBookingResource extends Resource
                                 ]);
                             }
 
+                            $mekanikIsAssignable = User::query()
+                                ->whereKey($assignedMekanikId)
+                                ->where('role', 'mekanik')
+                                ->where('is_active', true)
+                                ->exists();
+
+                            if (! $mekanikIsAssignable) {
+                                throw ValidationException::withMessages([
+                                    'assigned_mekanik_id' => 'Mekanik tidak lagi aktif atau tidak valid untuk assignment.',
+                                ]);
+                            }
+
                             $service = Service::create([
                                 'kendaraan_id' => $booking->kendaraan_id,
-                                'mekanik_id' => (int) $data['assigned_mekanik_id'],
-                                'assigned_mekanik_id' => (int) $data['assigned_mekanik_id'],
+                                'mekanik_id' => $assignedMekanikId,
+                                'assigned_mekanik_id' => $assignedMekanikId,
                                 'tanggal' => $booking->preferred_date,
                                 'keluhan' => $booking->complaint,
                                 'status' => 'submitted',
@@ -220,7 +233,7 @@ class ServiceBookingResource extends Resource
 
                             $booking->update([
                                 'status' => 'assigned',
-                                'assigned_mekanik_id' => (int) $data['assigned_mekanik_id'],
+                                'assigned_mekanik_id' => $assignedMekanikId,
                                 'service_id' => $service->id,
                             ]);
 

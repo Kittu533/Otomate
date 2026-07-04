@@ -267,7 +267,42 @@ class ServiceAssignmentTest extends TestCase
         $this->assertSame('inspection', $service->operational_status);
     }
 
-    public function test_original_mekanik_owner_can_update_operational_status_after_reassignment(): void
+    public function test_only_assigned_mekanik_can_view_service_detail(): void
+    {
+        $mekanikAwal = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $mekanikBaru = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $mekanikLain = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeService($mekanikAwal);
+        $service->update([
+            'assigned_mekanik_id' => $mekanikBaru->id,
+        ]);
+
+        $this->actingAs($mekanikBaru)
+            ->get(route('mekanik.services.show', $service))
+            ->assertOk();
+
+        $this->actingAs($mekanikAwal)
+            ->get(route('mekanik.services.show', $service))
+            ->assertForbidden();
+
+        $this->actingAs($mekanikLain)
+            ->get(route('mekanik.services.show', $service))
+            ->assertForbidden();
+    }
+
+    public function test_original_mekanik_owner_cannot_update_operational_status_after_reassignment(): void
     {
         $mekanikAwal = User::factory()->create([
             'role' => 'mekanik',
@@ -288,11 +323,11 @@ class ServiceAssignmentTest extends TestCase
             ->post(route('mekanik.services.update-status', $service), [
                 'operational_status' => 'checked_in',
             ])
-            ->assertRedirect(route('mekanik.services.show', $service));
+            ->assertForbidden();
 
         $service->refresh();
 
-        $this->assertSame('checked_in', $service->operational_status);
+        $this->assertSame('queued', $service->operational_status);
     }
 
     public function test_other_mekanik_cannot_update_operational_status(): void

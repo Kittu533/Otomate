@@ -142,6 +142,8 @@ class ServiceController extends Controller
 
     public function show(Service $service): View
     {
+        abort_unless($service->assigned_mekanik_id === auth()->id(), 403);
+
         $service->load('kendaraan.customer', 'serviceDetails.product', 'assignedMekanik');
 
         return view('mekanik.services.show', [
@@ -164,7 +166,7 @@ class ServiceController extends Controller
                 ->findOrFail($service->id);
 
             abort_unless(
-                in_array(auth()->id(), [$lockedService->mekanik_id, $lockedService->assigned_mekanik_id], true),
+                $lockedService->assigned_mekanik_id === auth()->id(),
                 403,
             );
 

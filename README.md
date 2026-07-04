@@ -1,58 +1,116 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Otomate
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+MVP bengkel berbasis Laravel untuk alur admin, mekanik, owner, dan customer.
 
-## About Laravel
+## Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Laravel
+- Filament admin panel
+- MySQL / SQLite untuk development
+- Vite + Tailwind
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Setup Singkat
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cp .env.example .env
+composer install
+npm install
+php artisan key:generate
+php artisan migrate:fresh --seed
+npm run build
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## URL Login
 
-## Contributing
+- Admin / Owner panel: `http://127.0.0.1:8000/admin/login`
+- Mekanik / Customer login: `http://127.0.0.1:8000/login`
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Catatan:
 
-## Code of Conduct
+- `mekanik` dan `customer` tidak login lewat `/admin/login`
+- kalau database lokal belum sinkron, jalankan ulang `php artisan migrate:fresh --seed`
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Seed Credentials
 
-## Security Vulnerabilities
+Semua akun seed memakai password yang sama:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```txt
+password
+```
 
-## License
+Daftar akun:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Role | Email | Login URL |
+| --- | --- | --- |
+| Owner | `owner@example.test` | `/admin/login` |
+| Admin | `admin@example.test` | `/admin/login` |
+| Mekanik | `mekanik@example.test` | `/login` |
+| Customer | `customer@example.test` | `/login` |
+
+## Data Demo Seeder
+
+Setelah `php artisan migrate:fresh --seed`, data demo ini juga tersedia:
+
+- Customer: `Customer Demo`
+- Telepon: `08123456789`
+- Kendaraan: `Honda Beat`
+- Plat nomor: `B 1234 CD`
+
+## Fitur Lanjutan Yang Sudah Aktif
+
+- Reminder service berbasis rule dan histori service
+- Booking service customer dengan validasi bentrok slot
+- Konfirmasi, reject, cancel, dan konversi booking ke service
+- Workflow booking customer ke mekanik dengan assignment admin dan status kerja detail
+- Payment digital minimal dengan `qris_dinamis` dan `virtual_account`
+- Review service oleh customer, plus list review untuk admin/owner
+
+## Workflow Booking Customer -> Mekanik
+
+Status booking dan pemilik update-nya:
+
+| Status | Diperbarui oleh | Keterangan |
+| --- | --- | --- |
+| `requested` | Customer | Customer memilih kendaraan, tanggal, jam, dan keluhan; customer tidak memilih mekanik. |
+| `confirmed` | Admin | Admin memvalidasi kapasitas slot sebelum konfirmasi. |
+| `assigned` | Admin | Admin assign booking yang sudah `confirmed` ke mekanik aktif. |
+| `checked_in` | Mekanik assigned | Customer datang dan unit diterima. |
+| `inspection` | Mekanik assigned | Pemeriksaan awal dilakukan. |
+| `in_progress` | Mekanik assigned | Pengerjaan service berjalan. |
+| `ready_for_pickup` | Mekanik assigned | Unit sudah siap diambil customer. |
+| `done` | Mekanik assigned | Booking/service benar-benar selesai. |
+| `rejected` | Admin | Booking ditolak saat review. |
+| `cancelled` | Customer | Booking dibatalkan sebelum lanjut. |
+
+Aturan operasional ringkas:
+
+- Customer tidak memilih mekanik saat booking; untuk scheduling customer memilih tanggal dan jam, sementara kendaraan dan keluhan tetap wajib diisi.
+- Kapasitas slot dibaca dari env `WORKSHOP_BOOKING_SLOT_CAPACITY`.
+- Customer dapat melihat status detail booking beserta catatan admin pada halaman detail booking.
+
+## Operasional Reminder
+
+- Command manual: `php artisan reminders:generate-service`
+- Scheduler lokal: `php artisan schedule:work`
+- Cron production minimal:
+
+```bash
+* * * * * cd /path/to/project && php artisan schedule:run >> /dev/null 2>&1
+```
+
+- Scheduler akan menjalankan `reminders:generate-service` setiap hari
+
+## Catatan Payment Digital
+
+- Metode manual lama tetap didukung: `cash`, `transfer`, `qris_statis`
+- Metode digital baru: `qris_dinamis`, `virtual_account`
+- Payment digital akan dibuat sebagai `pending`, menyimpan `provider` dan `reference`, lalu baru menjadi `paid` setelah sinkronisasi manual dari halaman invoice
+- Sinkronisasi status invoice saat ini mendukung `paid`, `failed`, dan `expired`
+
+## Verifikasi
+
+```bash
+php artisan test
+npm run build
+```

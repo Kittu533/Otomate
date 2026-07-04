@@ -62,8 +62,32 @@ Setelah `php artisan migrate:fresh --seed`, data demo ini juga tersedia:
 - Reminder service berbasis rule dan histori service
 - Booking service customer dengan validasi bentrok slot
 - Konfirmasi, reject, cancel, dan konversi booking ke service
+- Workflow booking customer ke mekanik dengan assignment admin dan status kerja detail
 - Payment digital minimal dengan `qris_dinamis` dan `virtual_account`
 - Review service oleh customer, plus list review untuk admin/owner
+
+## Workflow Booking Customer -> Mekanik
+
+Status booking dan pemilik update-nya:
+
+| Status | Diperbarui oleh | Keterangan |
+| --- | --- | --- |
+| `requested` | Customer | Customer hanya memilih kendaraan, tanggal, jam, dan keluhan. |
+| `confirmed` | Admin | Admin memvalidasi kapasitas slot sebelum konfirmasi. |
+| `assigned` | Admin | Admin assign booking yang sudah `confirmed` ke mekanik aktif. |
+| `checked_in` | Mekanik assigned | Customer datang dan unit diterima. |
+| `inspection` | Mekanik assigned | Pemeriksaan awal dilakukan. |
+| `in_progress` | Mekanik assigned | Pengerjaan service berjalan. |
+| `ready_for_pickup` | Mekanik assigned | Unit sudah siap diambil customer. |
+| `done` | Mekanik assigned | Booking/service benar-benar selesai. |
+| `rejected` | Admin | Booking ditolak saat review. |
+| `cancelled` | Customer atau Admin | Booking dibatalkan sebelum lanjut. |
+
+Aturan operasional ringkas:
+
+- Customer tidak memilih mekanik saat booking; customer hanya memilih tanggal dan jam.
+- Kapasitas slot dibaca dari env `WORKSHOP_BOOKING_SLOT_CAPACITY`.
+- Customer dapat melihat status detail booking beserta catatan admin pada halaman detail booking.
 
 ## Operasional Reminder
 

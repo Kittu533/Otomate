@@ -13,7 +13,7 @@
             <p class="mt-1 text-sm text-stone-600">{{ $service->kendaraan->merk }} {{ $service->kendaraan->model }} - {{ $service->kendaraan->plat_nomor }}</p>
             <p class="mt-1 text-sm text-stone-600">Total: {{ number_format((float) $service->total_biaya, 0, ',', '.') }}</p>
             <p class="mt-1 text-sm text-stone-600">Assigned: {{ $service->assignedMekanik?->name ?? '-' }}</p>
-            <p class="mt-1 text-sm text-stone-600">Status Operasional: {{ str($service->operational_status)->replace('_', ' ')->title() }} ({{ $service->operational_status }})</p>
+            <p class="mt-1 text-sm text-stone-600">Status Operasional: {{ str($service->operational_status)->replace('_', ' ')->title() }}</p>
         </div>
 
         @if (auth()->id() === $service->mekanik_id || auth()->id() === $service->assigned_mekanik_id)

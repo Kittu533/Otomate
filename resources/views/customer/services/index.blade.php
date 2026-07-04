@@ -14,7 +14,7 @@
                 <article class="rounded-md border border-stone-200 px-4 py-3">
                     <p class="font-medium text-stone-900">{{ $service->keluhan }}</p>
                     <p class="text-sm text-stone-600">{{ $service->kendaraan->plat_nomor }} • {{ number_format((float) $service->total_biaya, 0, ',', '.') }}</p>
-                    <p class="text-sm text-stone-600">Status: {{ str($service->operational_status)->replace('_', ' ')->title() }} ({{ $service->operational_status }})</p>
+                    <p class="text-sm text-stone-600">Status: {{ str($service->operational_status)->replace('_', ' ')->title() }}</p>
                 </article>
             @endforeach
         </div>

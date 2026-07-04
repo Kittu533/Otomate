@@ -6,7 +6,7 @@
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Service</p>
             <h1 class="mt-2 text-2xl font-semibold text-stone-900">{{ $service->kendaraan->customer->name }}</h1>
             <p class="mt-1 text-sm text-stone-600">{{ $service->kendaraan->plat_nomor }}</p>
-            <p class="mt-1 text-sm text-stone-600">Status: {{ str($service->operational_status)->replace('_', ' ')->title() }} ({{ $service->operational_status }})</p>
+            <p class="mt-1 text-sm text-stone-600">Status: {{ str($service->operational_status)->replace('_', ' ')->title() }}</p>
         </div>
 
         <div class="space-y-3">

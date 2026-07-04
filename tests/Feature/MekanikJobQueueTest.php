@@ -34,8 +34,8 @@ class MekanikJobQueueTest extends TestCase
             ->assertOk()
             ->assertSee($serviceA->kendaraan->plat_nomor)
             ->assertSee($serviceB->kendaraan->plat_nomor)
-            ->assertSee('queued')
-            ->assertSee('inspection')
+            ->assertSee('Queued')
+            ->assertSee('Inspection')
             ->assertDontSee('B 3333 CC');
     }
 

@@ -10,6 +10,11 @@ class Payment extends Model
 {
     public $timestamps = false;
 
+    public static function settledStatuses(): array
+    {
+        return ['lunas', 'paid'];
+    }
+
     public static function manualMethods(): array
     {
         return ['cash', 'transfer', 'qris_statis'];
@@ -67,5 +72,10 @@ class Payment extends Model
     public function isDigitalMethod(): bool
     {
         return in_array($this->metode, static::digitalMethods(), true);
+    }
+
+    public function isSettled(): bool
+    {
+        return in_array($this->status, static::settledStatuses(), true);
     }
 }

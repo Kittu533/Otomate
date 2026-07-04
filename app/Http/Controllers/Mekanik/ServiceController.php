@@ -21,16 +21,12 @@ class ServiceController extends Controller
 {
     public function dashboard(): View
     {
-        $services = Service::query()
-            ->with('kendaraan.customer')
-            ->where('assigned_mekanik_id', auth()->id())
-            ->whereDate('tanggal', today())
-            ->latest('id')
-            ->get();
+        $services = $this->activeServicesForAssignedMekanik();
 
         return view('mekanik.dashboard', [
             'newJobCount' => $services->where('operational_status', 'queued')->count(),
-            'activeJobCount' => $services->count(),
+            'inProgressCount' => $services->whereIn('operational_status', ['checked_in', 'inspection', 'in_progress'])->count(),
+            'readyForPickupCount' => $services->where('operational_status', 'ready_for_pickup')->count(),
             'services' => $services->take(5),
         ]);
     }
@@ -38,12 +34,7 @@ class ServiceController extends Controller
     public function jobs(): View
     {
         return view('mekanik.services.jobs', [
-            'services' => Service::query()
-                ->with('kendaraan.customer')
-                ->where('assigned_mekanik_id', auth()->id())
-                ->whereDate('tanggal', today())
-                ->latest('id')
-                ->get(),
+            'services' => $this->activeServicesForAssignedMekanik(),
         ]);
     }
 
@@ -144,7 +135,7 @@ class ServiceController extends Controller
     {
         abort_unless($service->assigned_mekanik_id === auth()->id(), 403);
 
-        $service->load('kendaraan.customer', 'serviceDetails.product', 'assignedMekanik');
+        $service->load('kendaraan.customer', 'serviceDetails.product', 'assignedMekanik', 'payments');
 
         return view('mekanik.services.show', [
             'service' => $service,
@@ -189,5 +180,26 @@ class ServiceController extends Controller
         $service->refresh();
 
         return redirect()->route('mekanik.services.show', $service);
+    }
+
+    private function activeServicesForAssignedMekanik()
+    {
+        return Service::query()
+            ->with('kendaraan.customer')
+            ->where('assigned_mekanik_id', auth()->id())
+            ->whereDate('tanggal', today())
+            ->whereIn('operational_status', Service::mekanikOperationalWorkflow())
+            ->orderByRaw("
+                case operational_status
+                    when 'queued' then 0
+                    when 'checked_in' then 1
+                    when 'inspection' then 2
+                    when 'in_progress' then 3
+                    when 'ready_for_pickup' then 4
+                    else 5
+                end
+            ")
+            ->latest('id')
+            ->get();
     }
 }

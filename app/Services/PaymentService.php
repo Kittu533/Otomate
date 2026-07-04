@@ -39,6 +39,11 @@ class PaymentService
                 $this->createIncomeTransaction($service, $payment);
             }
 
+            if ($payment->isSettled()) {
+                $service->refresh();
+                $service->finalizeWhenPaymentSettled();
+            }
+
             return $payment->fresh('service.kendaraan.customer', 'transaction');
         });
     }
@@ -67,6 +72,11 @@ class PaymentService
 
             if ($status === 'paid' && ! $payment->transaction()->exists()) {
                 $this->createIncomeTransaction($payment->service, $payment);
+            }
+
+            if ($payment->isSettled()) {
+                $payment->service->refresh();
+                $payment->service->finalizeWhenPaymentSettled();
             }
 
             return $payment->fresh(['service.kendaraan.customer', 'transaction']);

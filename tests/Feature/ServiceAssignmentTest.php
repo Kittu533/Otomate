@@ -145,7 +145,6 @@ class ServiceAssignmentTest extends TestCase
             'inspection' => 'inspection_at',
             'in_progress' => 'started_at',
             'ready_for_pickup' => 'ready_at',
-            'done' => 'completed_at',
         ] as $status => $timestampField) {
             $this->actingAs($mekanik)
                 ->post(route('mekanik.services.update-status', $service), [
@@ -160,6 +159,8 @@ class ServiceAssignmentTest extends TestCase
             $this->assertSame($status, $booking->status);
             $this->assertNotNull($booking->{$timestampField});
         }
+
+        $this->assertNull($booking->completed_at);
     }
 
     public function test_booking_timeline_timestamp_is_not_overwritten_on_repeat_sync(): void
@@ -240,6 +241,40 @@ class ServiceAssignmentTest extends TestCase
         $service->refresh();
 
         $this->assertSame('checked_in', $service->operational_status);
+    }
+
+    public function test_assigned_mekanik_cannot_mark_service_done_manually(): void
+    {
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeService($mekanik);
+        $booking = $this->makeBookingForService($service, $mekanik);
+
+        foreach (['checked_in', 'inspection', 'in_progress', 'ready_for_pickup'] as $status) {
+            $this->actingAs($mekanik)
+                ->post(route('mekanik.services.update-status', $service), [
+                    'operational_status' => $status,
+                ])
+                ->assertRedirect(route('mekanik.services.show', $service));
+        }
+
+        $this->actingAs($mekanik)
+            ->from(route('mekanik.services.show', $service))
+            ->post(route('mekanik.services.update-status', $service), [
+                'operational_status' => 'done',
+            ])
+            ->assertRedirect(route('mekanik.services.show', $service))
+            ->assertSessionHasErrors(['operational_status']);
+
+        $service->refresh();
+        $booking->refresh();
+
+        $this->assertSame('ready_for_pickup', $service->operational_status);
+        $this->assertSame('ready_for_pickup', $booking->status);
+        $this->assertNull($booking->completed_at);
     }
 
     public function test_service_update_operational_status_rejects_stale_current_state(): void
@@ -346,7 +381,7 @@ class ServiceAssignmentTest extends TestCase
 
         $this->actingAs($mekanikLain)
             ->post(route('mekanik.services.update-status', $service), [
-                'operational_status' => 'done',
+                'operational_status' => 'checked_in',
             ])
             ->assertForbidden();
     }

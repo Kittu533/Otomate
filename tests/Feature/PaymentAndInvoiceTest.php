@@ -128,6 +128,65 @@ class PaymentAndInvoiceTest extends TestCase
         ]);
     }
 
+    public function test_paid_payment_finalizes_ready_for_pickup_service(): void
+    {
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeSubmittedService($mekanik, 'ready_for_pickup');
+
+        $payment = Payment::create([
+            'service_id' => $service->id,
+            'metode' => 'qris_dinamis',
+            'provider' => 'midtrans_mock',
+            'reference' => 'PAY-123',
+            'jumlah' => 125000,
+            'tanggal' => now()->toDateString(),
+            'status' => 'pending',
+            'sync_status' => 'pending',
+        ]);
+
+        $this->actingAs($mekanik)
+            ->post(route('mekanik.payments.sync', $payment), [
+                'status' => 'paid',
+            ])
+            ->assertRedirect(route('mekanik.invoices.show', $service));
+
+        $service->refresh();
+
+        $this->assertSame('done', $service->operational_status);
+    }
+
+    public function test_ready_for_pickup_transition_finalizes_service_when_payment_is_already_lunas(): void
+    {
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeSubmittedService($mekanik, 'in_progress');
+
+        Payment::create([
+            'service_id' => $service->id,
+            'metode' => 'cash',
+            'jumlah' => 125000,
+            'tanggal' => now()->toDateString(),
+            'status' => 'lunas',
+        ]);
+
+        $this->actingAs($mekanik)
+            ->post(route('mekanik.services.update-status', $service), [
+                'operational_status' => 'ready_for_pickup',
+            ])
+            ->assertRedirect(route('mekanik.services.show', $service));
+
+        $service->refresh();
+
+        $this->assertSame('done', $service->operational_status);
+    }
+
     public function test_invoice_page_renders_customer_kendaraan_rows_payment_and_total(): void
     {
         $mekanik = User::factory()->create([
@@ -175,7 +234,35 @@ class PaymentAndInvoiceTest extends TestCase
             ->assertForbidden();
     }
 
-    private function makeSubmittedService(User $mekanik): Service
+    public function test_other_mekanik_cannot_access_or_record_payment_for_unassigned_service(): void
+    {
+        $assignedMekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $otherMekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+
+        $service = $this->makeSubmittedService($assignedMekanik, 'ready_for_pickup');
+
+        $this->actingAs($otherMekanik)
+            ->get(route('mekanik.payments.create', $service))
+            ->assertForbidden();
+
+        $this->actingAs($otherMekanik)
+            ->post(route('mekanik.payments.store'), [
+                'service_id' => $service->id,
+                'metode' => 'cash',
+                'jumlah' => 125000,
+                'status' => 'lunas',
+            ])
+            ->assertForbidden();
+    }
+
+    private function makeSubmittedService(User $mekanik, string $operationalStatus = 'queued'): Service
     {
         $customer = Customer::create([
             'name' => 'Budi',
@@ -196,9 +283,11 @@ class PaymentAndInvoiceTest extends TestCase
         $service = Service::create([
             'kendaraan_id' => $kendaraan->id,
             'mekanik_id' => $mekanik->id,
+            'assigned_mekanik_id' => $mekanik->id,
             'tanggal' => now()->toDateString(),
             'keluhan' => 'Servis rutin',
             'status' => 'submitted',
+            'operational_status' => $operationalStatus,
             'odometer_saat_service' => 1500,
             'total_biaya' => 125000,
         ]);

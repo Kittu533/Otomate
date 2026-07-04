@@ -20,7 +20,7 @@ class UpdateServiceOperationalStatusRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'operational_status' => ['required', Rule::in(Service::operationalWorkflow())],
+            'operational_status' => ['required', Rule::in(Service::mekanikOperationalWorkflow())],
         ];
     }
 }

@@ -19,6 +19,14 @@ class Service extends Model
         'done',
     ];
 
+    public const MEKANIK_OPERATIONAL_WORKFLOW = [
+        'queued',
+        'checked_in',
+        'inspection',
+        'in_progress',
+        'ready_for_pickup',
+    ];
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -87,12 +95,24 @@ class Service extends Model
         return self::OPERATIONAL_WORKFLOW;
     }
 
+    public static function mekanikOperationalWorkflow(): array
+    {
+        return self::MEKANIK_OPERATIONAL_WORKFLOW;
+    }
+
     public function canTransitionToOperationalStatus(string $status): bool
     {
         $currentIndex = array_search($this->operational_status, self::OPERATIONAL_WORKFLOW, true);
         $nextIndex = array_search($status, self::OPERATIONAL_WORKFLOW, true);
 
         return is_int($currentIndex) && is_int($nextIndex) && $nextIndex === $currentIndex + 1;
+    }
+
+    public function hasSettledPayment(): bool
+    {
+        return $this->payments()
+            ->whereIn('status', Payment::settledStatuses())
+            ->exists();
     }
 
     public function updateOperationalStatus(string $status): void
@@ -117,6 +137,27 @@ class Service extends Model
             'operational_status' => $status,
         ]);
 
+        $this->syncBookingOperationalStatus($status);
+        $this->finalizeWhenPaymentSettled();
+    }
+
+    public function finalizeWhenPaymentSettled(): bool
+    {
+        if ($this->operational_status !== 'ready_for_pickup' || ! $this->hasSettledPayment()) {
+            return false;
+        }
+
+        $this->update([
+            'operational_status' => 'done',
+        ]);
+
+        $this->syncBookingOperationalStatus('done');
+
+        return true;
+    }
+
+    private function syncBookingOperationalStatus(string $status): void
+    {
         $booking = $this->relationLoaded('booking') ? $this->booking : $this->booking()->first();
 
         if (! $booking) {

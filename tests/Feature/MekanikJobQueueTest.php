@@ -73,8 +73,10 @@ class MekanikJobQueueTest extends TestCase
             ->assertOk()
             ->assertSee('Job Baru')
             ->assertSee('2')
-            ->assertSee('Job Aktif Hari Ini')
-            ->assertSee('3')
+            ->assertSee('Sedang Dikerjakan')
+            ->assertSee('Menunggu Finalisasi')
+            ->assertSee('1')
+            ->assertSee('Logout')
             ->assertDontSee('B 4444 DD');
     }
 

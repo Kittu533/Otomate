@@ -1,6 +1,10 @@
 @extends('layouts.app')
 
+@section('main_class', 'mx-auto w-full max-w-4xl px-4 py-8 sm:px-6')
+
 @section('content')
+    @include('mekanik.partials.header')
+
     <section class="w-full rounded-lg border border-stone-200 bg-white p-8 shadow-sm">
         <div class="mb-6">
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Customer</p>

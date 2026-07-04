@@ -16,6 +16,8 @@ class PaymentController extends Controller
 {
     public function create(Service $service): View
     {
+        abort_unless($service->assigned_mekanik_id === auth()->id(), 403);
+
         $service->load('kendaraan.customer', 'serviceDetails.product');
 
         return view('mekanik.payments.create', [
@@ -26,6 +28,7 @@ class PaymentController extends Controller
     public function store(StorePaymentRequest $request, PaymentService $paymentService, AuditService $auditService): RedirectResponse
     {
         $service = Service::query()->findOrFail($request->integer('service_id'));
+        abort_unless($service->assigned_mekanik_id === auth()->id(), 403);
         $payment = $paymentService->record($service, $request->validated());
 
         $auditService->record(
@@ -52,6 +55,9 @@ class PaymentController extends Controller
         PaymentService $paymentService,
         AuditService $auditService,
     ): RedirectResponse {
+        $payment->loadMissing('service');
+        abort_unless($payment->service?->assigned_mekanik_id === auth()->id(), 403);
+
         $before = [
             'status' => $payment->status,
             'sync_status' => $payment->sync_status,
@@ -77,6 +83,8 @@ class PaymentController extends Controller
 
     public function invoice(Service $service): View
     {
+        abort_unless($service->assigned_mekanik_id === auth()->id(), 403);
+
         $service->load('kendaraan.customer', 'serviceDetails.product', 'payments');
 
         return view('mekanik.invoices.show', [

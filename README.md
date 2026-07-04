@@ -72,7 +72,7 @@ Status booking dan pemilik update-nya:
 
 | Status | Diperbarui oleh | Keterangan |
 | --- | --- | --- |
-| `requested` | Customer | Customer hanya memilih kendaraan, tanggal, jam, dan keluhan. |
+| `requested` | Customer | Customer memilih kendaraan, tanggal, jam, dan keluhan; customer tidak memilih mekanik. |
 | `confirmed` | Admin | Admin memvalidasi kapasitas slot sebelum konfirmasi. |
 | `assigned` | Admin | Admin assign booking yang sudah `confirmed` ke mekanik aktif. |
 | `checked_in` | Mekanik assigned | Customer datang dan unit diterima. |
@@ -81,11 +81,11 @@ Status booking dan pemilik update-nya:
 | `ready_for_pickup` | Mekanik assigned | Unit sudah siap diambil customer. |
 | `done` | Mekanik assigned | Booking/service benar-benar selesai. |
 | `rejected` | Admin | Booking ditolak saat review. |
-| `cancelled` | Customer atau Admin | Booking dibatalkan sebelum lanjut. |
+| `cancelled` | Customer | Booking dibatalkan sebelum lanjut. |
 
 Aturan operasional ringkas:
 
-- Customer tidak memilih mekanik saat booking; customer hanya memilih tanggal dan jam.
+- Customer tidak memilih mekanik saat booking; untuk scheduling customer memilih tanggal dan jam, sementara kendaraan dan keluhan tetap wajib diisi.
 - Kapasitas slot dibaca dari env `WORKSHOP_BOOKING_SLOT_CAPACITY`.
 - Customer dapat melihat status detail booking beserta catatan admin pada halaman detail booking.
 

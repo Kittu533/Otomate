@@ -37,7 +37,7 @@ Last updated: `2026-07-04`
 
 ### Verification done
 
-- `php artisan test` passed: `135/135`, `742 assertions`
+- `php artisan test` passed: `154 tests`, `885 assertions`
 - `npm run build` passed
 - `php artisan migrate:fresh --seed` passed via local SQLite database
 

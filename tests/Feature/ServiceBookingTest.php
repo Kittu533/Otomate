@@ -354,6 +354,18 @@ class ServiceBookingTest extends TestCase
             'total_biaya' => 0,
         ]);
 
+        $queuedService = Service::create([
+            'kendaraan_id' => $kendaraan->id,
+            'mekanik_id' => $mekanik->id,
+            'assigned_mekanik_id' => $mekanik->id,
+            'tanggal' => now()->toDateString(),
+            'keluhan' => 'Servis rutin',
+            'status' => 'submitted',
+            'operational_status' => 'queued',
+            'odometer_saat_service' => 1400,
+            'total_biaya' => 0,
+        ]);
+
         $this->actingAs($mekanik)
             ->get(route('mekanik.dashboard'))
             ->assertOk()
@@ -366,6 +378,14 @@ class ServiceBookingTest extends TestCase
         $this->get(route('mekanik.services.show', $service))
             ->assertOk()
             ->assertSee('Ready For Pickup');
+
+        $this->get(route('mekanik.services.show', $queuedService))
+            ->assertOk()
+            ->assertSee('Ubah ke Checked In')
+            ->assertDontSee('Ubah ke Inspection')
+            ->assertDontSee('Ubah ke In Progress')
+            ->assertDontSee('Ubah ke Ready For Pickup')
+            ->assertDontSee('Ubah ke Done');
     }
 
     public function test_admin_can_confirm_and_reject_booking(): void

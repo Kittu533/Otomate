@@ -16,6 +16,7 @@
             @forelse ($bookings as $booking)
                 @php
                     $timeline = collect([
+                        ['label' => 'Done', 'at' => $booking->completed_at],
                         ['label' => 'Ready For Pickup', 'at' => $booking->ready_at],
                         ['label' => 'In Progress', 'at' => $booking->started_at],
                         ['label' => 'Inspection', 'at' => $booking->inspection_at],

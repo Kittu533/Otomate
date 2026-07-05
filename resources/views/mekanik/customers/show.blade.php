@@ -7,7 +7,7 @@
 
     <section class="w-full rounded-lg border border-stone-200 bg-white p-8 shadow-sm">
         <div class="mb-6">
-            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Customer</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Pelanggan</p>
             <h1 class="mt-2 text-2xl font-semibold text-stone-900">{{ $customer->name }}</h1>
             <p class="mt-1 text-sm text-stone-600">{{ $customer->phone }}</p>
             @if ($customer->address)

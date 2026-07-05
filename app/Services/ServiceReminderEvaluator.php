@@ -32,10 +32,10 @@ class ServiceReminderEvaluator
         $distance = max(0, (int) ($service->kendaraan?->odometer_terakhir ?? 0) - (int) ($service->odometer_saat_service ?? 0));
 
         if ($rule->km_interval !== null && $distance > 0) {
-            return trim("Rule {$rule->name}: sudah menempuh {$distance} km sejak service terakhir.");
+            return trim("Aturan {$rule->name}: sudah menempuh {$distance} km sejak servis terakhir.");
         }
 
-        return trim("Reminder service untuk {$service->kendaraan->merk} {$service->kendaraan->model} berdasarkan rule {$rule->name}.");
+        return trim("Pengingat servis untuk {$service->kendaraan->merk} {$service->kendaraan->model} berdasarkan aturan {$rule->name}.");
     }
 
     public function recommendationForService(Service $service, Collection $rules): ?array
@@ -73,7 +73,7 @@ class ServiceReminderEvaluator
 
         return [
             'plat_nomor' => $service->kendaraan->plat_nomor,
-            'message' => 'Sudah menempuh ' . $distance . ' km sejak service terakhir.',
+            'message' => 'Sudah menempuh ' . $distance . ' km sejak servis terakhir.',
         ];
     }
 

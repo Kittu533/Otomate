@@ -57,7 +57,7 @@ class OwnerDashboardTest extends TestCase
         Transaction::create([
             'tipe' => 'pemasukan',
             'nominal' => 999999,
-            'keterangan' => 'Void',
+            'keterangan' => 'Dibatalkan',
             'tanggal' => now()->toDateString(),
             'created_by' => $owner->id,
             'is_void' => true,
@@ -70,16 +70,16 @@ class OwnerDashboardTest extends TestCase
 
         $this->get('/admin')
             ->assertOk()
-            ->assertSee('Revenue Hari Ini')
-            ->assertSee('500.000')
-            ->assertSee('100.000')
-            ->assertSee('400.000')
+            ->assertSee('Pendapatan Hari Ini')
+            ->assertSee('Rp 500.000')
+            ->assertSee('Rp 100.000')
+            ->assertSee('Rp 400.000')
             ->assertDontSee('999.999');
 
         Livewire::test(OwnerRevenueWidget::class)
-            ->assertSee('500.000')
-            ->assertSee('100.000')
-            ->assertSee('400.000');
+            ->assertSee('Rp 500.000')
+            ->assertSee('Rp 100.000')
+            ->assertSee('Rp 400.000');
     }
 
     public function test_owner_can_view_margin_stats_from_service_detail_snapshots(): void
@@ -144,13 +144,13 @@ class OwnerDashboardTest extends TestCase
             ->get('/admin')
             ->assertOk()
             ->assertSee('Total HPP Barang')
-            ->assertSee('80.000')
+            ->assertSee('Rp 80.000')
             ->assertSee('Total Margin')
-            ->assertSee('120.000');
+            ->assertSee('Rp 120.000');
 
         Livewire::test(OwnerRevenueWidget::class)
-            ->assertSee('80.000')
-            ->assertSee('120.000')
+            ->assertSee('Rp 80.000')
+            ->assertSee('Rp 120.000')
             ->assertDontSee('999.999');
     }
 
@@ -223,20 +223,20 @@ class OwnerDashboardTest extends TestCase
             ->assertSee('Performa Mekanik')
             ->assertSee('Mekanik A')
             ->assertSee('Mekanik B')
-            ->assertSee('150.000')
-            ->assertSee('200.000');
+            ->assertSee('Rp 150.000')
+            ->assertSee('Rp 200.000');
 
         Livewire::test(MekanikPerformanceWidget::class)
             ->assertSee('Mekanik A')
-            ->assertSee('2 service')
+            ->assertSee('2 servis')
             ->assertSee('1 selesai')
-            ->assertSee('150.000')
-            ->assertSee('75.000')
-            ->assertSee('Export XLSX')
+            ->assertSee('Rp 150.000')
+            ->assertSee('Rp 75.000')
+            ->assertSee('Unduh XLSX')
             ->assertSee('Mekanik B')
-            ->assertSee('1 service')
+            ->assertSee('1 servis')
             ->assertSee('1 selesai')
-            ->assertSee('200.000')
+            ->assertSee('Rp 200.000')
             ->assertDontSee('999.999');
     }
 
@@ -283,7 +283,7 @@ class OwnerDashboardTest extends TestCase
             ->set('dateFrom', now()->toDateString())
             ->set('dateTo', now()->toDateString())
             ->assertSee('Mekanik A')
-            ->assertSee('1 service')
+            ->assertSee('1 servis')
             ->assertSee('1 selesai')
             ->assertSee('150.000')
             ->assertDontSee('100.000');
@@ -377,7 +377,7 @@ class OwnerDashboardTest extends TestCase
             ->assertSee('150.000')
             ->assertSee('120.000')
             ->assertSee('100.000')
-            ->assertSee('1 service');
+            ->assertSee('1 servis');
 
         Livewire::test(OwnerTrendWidget::class)
             ->assertSee('Tren 7 Hari')
@@ -385,8 +385,8 @@ class OwnerDashboardTest extends TestCase
             ->assertSee('150.000')
             ->assertSee('120.000')
             ->assertSee('100.000')
-            ->assertSee('Export XLSX')
-            ->assertSee('1 service')
+            ->assertSee('Unduh XLSX')
+            ->assertSee('1 servis')
             ->assertDontSee('999.999');
     }
 
@@ -400,17 +400,79 @@ class OwnerDashboardTest extends TestCase
         $this->actingAs($owner)
             ->get('/admin')
             ->assertOk()
-            ->assertSee('Grafik Tren Bisnis')
+            ->assertSee('Tren 7 Hari')
             ->assertSee('7 Hari')
             ->assertSee('30 Hari')
             ->assertSee('12 Minggu')
             ->assertSee('6 Bulan');
 
         Livewire::test(OwnerTrendChartWidget::class)
-            ->assertSee('Grafik Tren Bisnis')
+            ->assertSee('Tren 7 Hari')
             ->assertSee('7 Hari')
             ->set('filter', 'monthly_6')
             ->assertSet('filter', 'monthly_6');
+    }
+
+    public function test_owner_trend_chart_widget_can_show_selected_point_details(): void
+    {
+        $owner = User::factory()->create([
+            'role' => 'owner',
+            'is_active' => true,
+        ]);
+
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+            'name' => 'Mekanik Hero',
+        ]);
+
+        $kategori = Kategori::create([
+            'name' => 'Jasa & Sparepart',
+            'tipe' => 'produk',
+        ]);
+
+        $product = Product::create([
+            'kategori_id' => $kategori->id,
+            'name' => 'Tune Up',
+            'harga' => 180000,
+            'satuan' => 'paket',
+            'tipe' => 'barang',
+        ]);
+
+        $service = $this->makeOwnerService($mekanik, 'done', 180000);
+        $service->update(['tanggal' => now()->toDateString()]);
+
+        \App\Models\ServiceDetail::create([
+            'service_id' => $service->id,
+            'product_id' => $product->id,
+            'qty' => 1,
+            'harga_satuan' => 180000,
+            'hpp_snapshot' => 60000,
+            'subtotal' => 180000,
+        ]);
+
+        Transaction::create([
+            'tipe' => 'pemasukan',
+            'nominal' => 180000,
+            'keterangan' => 'TX-HERO',
+            'tanggal' => $service->tanggal,
+            'service_id' => $service->id,
+            'created_by' => $mekanik->id,
+        ]);
+
+        $this->actingAs($owner);
+
+        Livewire::test(OwnerTrendChartWidget::class)
+            ->call('selectPoint', 6)
+            ->assertSee('Detail Periode')
+            ->assertSee('Rp 180.000')
+            ->assertSee('Rp 120.000')
+            ->assertSee('1 transaksi')
+            ->assertSee('Rata-rata Tiket')
+            ->assertSee('Top Mekanik')
+            ->assertSee('Mekanik Hero')
+            ->assertSee('Top Layanan')
+            ->assertSee('Tune Up');
     }
 
     public function test_owner_trend_widget_can_switch_to_6_month_aggregation(): void
@@ -588,8 +650,8 @@ class OwnerDashboardTest extends TestCase
             ->assertSee('Tren 12 Minggu')
             ->assertSee('300.000')
             ->assertSee('150.000')
-            ->assertSee('2 service')
-            ->assertSee('1 service');
+            ->assertSee('2 servis')
+            ->assertSee('1 servis');
     }
 
     public function test_owner_trend_widget_can_filter_custom_date_range(): void
@@ -649,7 +711,7 @@ class OwnerDashboardTest extends TestCase
         $this->actingAs($admin)
             ->get('/admin')
             ->assertOk()
-            ->assertDontSee('Revenue Hari Ini')
+            ->assertDontSee('Pendapatan Hari Ini')
             ->assertSee('Stok Kritis');
     }
 

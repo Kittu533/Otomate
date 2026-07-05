@@ -7,7 +7,7 @@
 
     <section class="w-full rounded-lg border border-stone-200 bg-white p-8 shadow-sm">
         <div class="mb-6">
-            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Invoice</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Tagihan</p>
             <h1 class="mt-2 text-2xl font-semibold text-stone-900">{{ $service->kendaraan->customer->name }}</h1>
             <p class="mt-1 text-sm text-stone-600">{{ $service->kendaraan->merk }} {{ $service->kendaraan->model }} - {{ $service->kendaraan->plat_nomor }}</p>
         </div>
@@ -16,33 +16,33 @@
             @foreach ($service->serviceDetails as $detail)
                 <article class="rounded-md border border-stone-200 px-4 py-3">
                     <p class="font-medium text-stone-900">{{ $detail->product->name }}</p>
-                    <p class="text-sm text-stone-600">Qty {{ $detail->qty }} • Subtotal {{ number_format((float) $detail->subtotal, 0, ',', '.') }}</p>
+                    <p class="text-sm text-stone-600">Jumlah {{ $detail->qty }} • Subtotal {{ \App\Support\Rupiah::format($detail->subtotal) }}</p>
                 </article>
             @endforeach
         </div>
 
         <div class="mt-6 space-y-1 text-sm text-stone-700">
-            <p>Total: {{ number_format((float) $service->total_biaya, 0, ',', '.') }}</p>
+            <p>Total: {{ \App\Support\Rupiah::format($service->total_biaya) }}</p>
             @if ($payment)
-                <p>Metode: {{ $payment->metode }}</p>
+                <p>Metode: {{ \App\Support\UiLabel::paymentMethod($payment->metode) }}</p>
                 @if ($payment->provider)
-                    <p>Provider: {{ $payment->provider }}</p>
+                    <p>Penyedia: {{ $payment->provider }}</p>
                 @endif
                 @if ($payment->reference)
-                    <p>Reference: {{ $payment->reference }}</p>
+                    <p>Referensi: {{ $payment->reference }}</p>
                 @endif
-                <p>Status: {{ $payment->status }}</p>
+                <p>Status Pembayaran: {{ \App\Support\UiLabel::paymentStatus($payment->status) }}</p>
                 @if ($payment->sync_status)
-                    <p>Sync: {{ $payment->sync_status }}</p>
+                    <p>Status Sinkronisasi: {{ \App\Support\UiLabel::paymentStatus($payment->sync_status) }}</p>
                 @endif
-                <p>Pembayaran: {{ number_format((float) $payment->jumlah, 0, ',', '.') }}</p>
-                <p>Status Service: {{ str($service->operational_status)->replace('_', ' ')->title() }}</p>
+                <p>Nominal Pembayaran: {{ \App\Support\Rupiah::format($payment->jumlah) }}</p>
+                <p>Status Servis: {{ \App\Support\UiLabel::serviceStatus($service->operational_status) }}</p>
             @endif
         </div>
 
         @if ($payment?->isDigitalMethod() && $payment->status === 'pending')
             <div class="mt-6 flex flex-wrap gap-3">
-                @foreach (['paid' => 'Konfirmasi Paid', 'failed' => 'Tandai Failed', 'expired' => 'Tandai Expired'] as $status => $label)
+                @foreach (['paid' => 'Konfirmasi Pembayaran', 'failed' => 'Tandai Gagal', 'expired' => 'Tandai Kedaluwarsa'] as $status => $label)
                     <form method="POST" action="{{ route('mekanik.payments.sync', $payment) }}">
                         @csrf
                         <input type="hidden" name="status" value="{{ $status }}">

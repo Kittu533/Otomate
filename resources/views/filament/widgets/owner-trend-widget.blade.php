@@ -1,22 +1,24 @@
+@php use App\Support\Rupiah; @endphp
+
 <x-filament-widgets::widget>
     <x-filament::section>
-        <div class="space-y-4">
+        <div class="owner-shell">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">{{ $heading }}</h2>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ $description }}</p>
+                    <p class="owner-copy">{{ $description }}</p>
                     <div class="mt-2 flex flex-wrap gap-3">
                         <a
                             href="{{ route('owner.trends.export', ['period' => $period, 'date_from' => $this->dateFrom, 'date_to' => $this->dateTo]) }}"
-                            class="inline-flex text-xs font-medium text-amber-600 hover:text-amber-500 dark:text-amber-300 dark:hover:text-amber-200"
+                            class="owner-pill"
                         >
-                            Export CSV
+                            Unduh CSV
                         </a>
                         <a
                             href="{{ route('owner.trends.export', ['period' => $period, 'date_from' => $this->dateFrom, 'date_to' => $this->dateTo, 'format' => 'xlsx']) }}"
-                            class="inline-flex text-xs font-medium text-amber-600 hover:text-amber-500 dark:text-amber-300 dark:hover:text-amber-200"
+                            class="owner-pill"
                         >
-                            Export XLSX
+                            Unduh XLSX
                         </a>
                     </div>
                 </div>
@@ -31,7 +33,7 @@
                         <button
                             type="button"
                             wire:click="$set('period', '{{ $value }}')"
-                            class="{{ $period === $value ? 'border-amber-500 bg-amber-50 text-amber-700 dark:border-amber-400/60 dark:bg-amber-400/10 dark:text-amber-200' : 'border-gray-200 bg-white text-gray-600 dark:border-white/10 dark:bg-white/5 dark:text-gray-300' }} rounded-full border px-3 py-1 text-xs font-medium transition"
+                            class="{{ $period === $value ? 'border-amber-500 bg-amber-50 text-amber-700 dark:border-amber-400/60 dark:bg-amber-400/10 dark:text-amber-200' : 'border-stone-200 bg-white text-stone-600 dark:border-white/10 dark:bg-white/5 dark:text-stone-300' }} owner-pill transition"
                         >
                             {{ $label }}
                         </button>
@@ -39,22 +41,22 @@
                 </div>
             </div>
 
-            <div class="grid gap-3 rounded-xl border border-gray-200 p-4 md:grid-cols-[1fr_1fr_auto] dark:border-white/10">
+            <div class="owner-toolbar md:grid-cols-[1fr_1fr_auto] lg:grid-cols-[1fr_1fr_auto]">
                 <label class="space-y-1">
-                    <span class="text-xs font-medium text-gray-600 dark:text-gray-300">Dari tanggal</span>
+                    <span class="text-xs font-medium text-stone-600 dark:text-stone-300">Dari tanggal</span>
                     <input
                         type="date"
                         wire:model.live="dateFrom"
-                        class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                        class="owner-field w-full"
                     >
                 </label>
 
                 <label class="space-y-1">
-                    <span class="text-xs font-medium text-gray-600 dark:text-gray-300">Sampai tanggal</span>
+                    <span class="text-xs font-medium text-stone-600 dark:text-stone-300">Sampai tanggal</span>
                     <input
                         type="date"
                         wire:model.live="dateTo"
-                        class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                        class="owner-field w-full"
                     >
                 </label>
 
@@ -62,49 +64,49 @@
                     <button
                         type="button"
                         wire:click="resetDateRange"
-                        class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-50 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/5"
+                        class="owner-button-secondary w-full"
                     >
-                        Reset
+                        Atur Ulang
                     </button>
                 </div>
             </div>
 
             <div class="space-y-3">
                 @foreach ($rows as $row)
-                    <article class="rounded-xl border border-gray-200 px-4 py-3 dark:border-white/10">
+                    <article class="owner-card">
                         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                             <div class="min-w-24">
                                 <p class="text-sm font-semibold text-gray-950 dark:text-white">{{ $row['date_label'] }}</p>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $row['date_key'] }}</p>
+                                <p class="text-xs text-stone-500 dark:text-stone-400">{{ $row['date_key'] }}</p>
                             </div>
 
                             <div class="grid flex-1 gap-3 md:grid-cols-3">
                                 <div>
-                                    <div class="mb-1 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                                        <span>Revenue</span>
-                                        <span>{{ number_format((float) $row['revenue'], 0, ',', '.') }}</span>
+                                    <div class="mb-1 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
+                                        <span>Pendapatan</span>
+                                        <span>{{ Rupiah::format($row['revenue']) }}</span>
                                     </div>
-                                    <div class="h-2 rounded-full bg-gray-100 dark:bg-white/10">
+                                    <div class="h-2 rounded-full bg-stone-100 dark:bg-white/10">
                                         <div class="h-2 rounded-full bg-amber-400" style="width: {{ $row['revenue'] > 0 ? max(6, (int) round(($row['revenue'] / $maxRevenue) * 100)) : 0 }}%"></div>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div class="mb-1 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                                    <div class="mb-1 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
                                         <span>Margin</span>
-                                        <span>{{ number_format((float) $row['margin'], 0, ',', '.') }}</span>
+                                        <span>{{ Rupiah::format($row['margin']) }}</span>
                                     </div>
-                                    <div class="h-2 rounded-full bg-gray-100 dark:bg-white/10">
+                                    <div class="h-2 rounded-full bg-stone-100 dark:bg-white/10">
                                         <div class="h-2 rounded-full bg-emerald-400" style="width: {{ $row['margin'] > 0 ? max(6, (int) round(($row['margin'] / $maxMargin) * 100)) : 0 }}%"></div>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div class="mb-1 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                                    <div class="mb-1 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
                                         <span>Volume</span>
-                                        <span>{{ $row['volume'] }} service</span>
+                                        <span>{{ $row['volume'] }} servis</span>
                                     </div>
-                                    <div class="h-2 rounded-full bg-gray-100 dark:bg-white/10">
+                                    <div class="h-2 rounded-full bg-stone-100 dark:bg-white/10">
                                         <div class="h-2 rounded-full bg-sky-400" style="width: {{ $row['volume'] > 0 ? max(6, (int) round(($row['volume'] / $maxVolume) * 100)) : 0 }}%"></div>
                                     </div>
                                 </div>

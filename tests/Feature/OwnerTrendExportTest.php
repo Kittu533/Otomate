@@ -11,6 +11,7 @@ use App\Models\ServiceDetail;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use ZipArchive;
 use Tests\TestCase;
 
 class OwnerTrendExportTest extends TestCase
@@ -92,10 +93,14 @@ class OwnerTrendExportTest extends TestCase
 
         $response->assertOk();
         $response->assertHeader('content-type', 'text/csv; charset=UTF-8');
-        $response->assertSee('label,periode,revenue,margin,volume', false);
-        $response->assertSee('"' . now()->format('d M') . '",' . now()->toDateString() . ',150000.00,100000.00,1', false);
+        $response->assertSee('Laporan Tren Owner', false);
+        $response->assertSee('Pendapatan', false);
+        $response->assertSee('Margin', false);
+        $response->assertSee('Rata-rata Tiket', false);
+        $response->assertSee('Rp 150.000', false);
+        $response->assertSee('Rp 100.000', false);
         $response->assertDontSee('TX-YESTERDAY');
-        $response->assertDontSee('200000.00');
+        $response->assertDontSee('Rp 200.000');
     }
 
     public function test_owner_can_export_trend_xlsx_with_period_and_date_filters(): void
@@ -156,6 +161,13 @@ class OwnerTrendExportTest extends TestCase
         $response->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         $response->assertHeader('content-disposition', 'attachment; filename=owner-trend-report.xlsx');
         $this->assertStringStartsWith('PK', $response->getContent());
+
+        $entries = $this->xlsxEntries($response->getContent());
+
+        $this->assertStringContainsString('Ringkasan', $entries['xl/workbook.xml']);
+        $this->assertStringContainsString('Detail Tren', $entries['xl/workbook.xml']);
+        $this->assertStringContainsString('Pendapatan', $entries['xl/worksheets/sheet1.xml']);
+        $this->assertStringContainsString('Rp 150.000', $entries['xl/worksheets/sheet1.xml']);
     }
 
     public function test_trend_export_route_is_owner_only(): void
@@ -197,5 +209,26 @@ class OwnerTrendExportTest extends TestCase
             'odometer_saat_service' => 1500,
             'total_biaya' => $totalBiaya,
         ]);
+    }
+
+    private function xlsxEntries(string $binary): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'xlsx-test');
+        file_put_contents($path, $binary);
+
+        $zip = new ZipArchive();
+        $zip->open($path);
+
+        $entries = [];
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+            $entries[$name] = $zip->getFromIndex($i);
+        }
+
+        $zip->close();
+        @unlink($path);
+
+        return $entries;
     }
 }

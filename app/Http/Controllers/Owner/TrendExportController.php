@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Owner;
 use App\Http\Controllers\Controller;
 use App\Services\OwnerTrendService;
 use App\Services\SimpleXlsxExportService;
+use App\Support\Rupiah;
 use Illuminate\Http\Response;
 
 class TrendExportController extends Controller
@@ -19,22 +20,20 @@ class TrendExportController extends Controller
             request('date_to'),
         );
 
+        $summaryRows = $this->summaryRows($report);
+        $detailRows = $this->detailRows($report);
+
         if (request('format') === 'xlsx') {
-            $rows = [
-                ['label', 'periode', 'revenue', 'margin', 'volume'],
-            ];
-
-            foreach ($report['rows'] as $row) {
-                $rows[] = [
-                    $row['date_label'],
-                    $row['date_key'],
-                    number_format((float) $row['revenue'], 2, '.', ''),
-                    number_format((float) $row['margin'], 2, '.', ''),
-                    $row['volume'],
-                ];
-            }
-
-            return response($xlsxExportService->build('Owner Trends', $rows), 200, [
+            return response($xlsxExportService->buildWorkbook([
+                [
+                    'name' => 'Ringkasan',
+                    'rows' => $summaryRows,
+                ],
+                [
+                    'name' => 'Detail Tren',
+                    'rows' => $detailRows,
+                ],
+            ]), 200, [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 'Content-Disposition' => 'attachment; filename=owner-trend-report.xlsx',
             ]);
@@ -42,16 +41,14 @@ class TrendExportController extends Controller
 
         $handle = fopen('php://temp', 'r+');
 
-        fputcsv($handle, ['label', 'periode', 'revenue', 'margin', 'volume']);
+        foreach ($summaryRows as $row) {
+            fputcsv($handle, $row);
+        }
 
-        foreach ($report['rows'] as $row) {
-            fputcsv($handle, [
-                $row['date_label'],
-                $row['date_key'],
-                number_format((float) $row['revenue'], 2, '.', ''),
-                number_format((float) $row['margin'], 2, '.', ''),
-                $row['volume'],
-            ]);
+        fputcsv($handle, []);
+
+        foreach ($detailRows as $row) {
+            fputcsv($handle, $row);
         }
 
         rewind($handle);
@@ -62,5 +59,53 @@ class TrendExportController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename=owner-trend-report.csv',
         ]);
+    }
+
+    private function summaryRows(array $report): array
+    {
+        $rows = $report['rows'];
+        $revenue = collect($rows)->sum('revenue');
+        $margin = collect($rows)->sum('margin');
+        $volume = collect($rows)->sum('volume');
+        $transactionCount = collect($rows)->sum('transaction_count');
+        $averageTicket = $transactionCount > 0 ? $revenue / $transactionCount : 0;
+        $startDate = collect($rows)->pluck('start_date')->filter()->first() ?? '-';
+        $endDate = collect($rows)->pluck('end_date')->filter()->last() ?? '-';
+
+        return [
+            ['Laporan Tren Owner'],
+            [],
+            ['Label', 'Nilai'],
+            ['Periode', $report['heading']],
+            ['Rentang Data', $startDate . ' s/d ' . $endDate],
+            ['Pendapatan', Rupiah::format($revenue)],
+            ['Margin', Rupiah::format($margin)],
+            ['Volume Servis', number_format((int) $volume) . ' servis'],
+            ['Jumlah Transaksi', number_format((int) $transactionCount) . ' transaksi'],
+            ['Rata-rata Tiket', Rupiah::format($averageTicket)],
+        ];
+    }
+
+    private function detailRows(array $report): array
+    {
+        $rows = [
+            ['Label', 'Periode', 'Pendapatan', 'Margin', 'Volume Servis', 'Jumlah Transaksi', 'Rata-rata Tiket', 'Top Mekanik', 'Top Layanan'],
+        ];
+
+        foreach ($report['rows'] as $row) {
+            $rows[] = [
+                $row['date_label'],
+                $row['start_date'] . ' s/d ' . $row['end_date'],
+                Rupiah::format($row['revenue']),
+                Rupiah::format($row['margin']),
+                number_format((int) $row['volume']) . ' servis',
+                number_format((int) $row['transaction_count']) . ' transaksi',
+                Rupiah::format($row['average_ticket']),
+                $row['top_mekanik_label'],
+                $row['top_service_label'],
+            ];
+        }
+
+        return $rows;
     }
 }

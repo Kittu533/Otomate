@@ -16,7 +16,7 @@ class OwnerTransactionHistory extends Page
 
     protected static ?string $slug = 'owner-transaction-history';
 
-    protected static ?string $title = 'Owner Transaction History';
+    protected static ?string $title = 'Riwayat Transaksi Owner';
 
     public ?string $date_from = null;
 

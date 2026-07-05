@@ -8,6 +8,7 @@ use App\Models\Service;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use ZipArchive;
 use Tests\TestCase;
 
 class OwnerMekanikPerformanceExportTest extends TestCase
@@ -73,10 +74,12 @@ class OwnerMekanikPerformanceExportTest extends TestCase
 
         $response->assertOk();
         $response->assertHeader('content-type', 'text/csv; charset=UTF-8');
-        $response->assertSee('mekanik,service_count,completed_count,revenue,average_ticket', false);
-        $response->assertSee('Mekanik-A,1,1,150000.00,150000.00', false);
-        $response->assertSee('Mekanik-B,1,0,200000.00,200000.00', false);
-        $response->assertDontSee('100000.00');
+        $response->assertSee('Laporan Performa Mekanik', false);
+        $response->assertSee('Pendapatan', false);
+        $response->assertSee('Rata-rata Tiket', false);
+        $response->assertSee('Rp 150.000', false);
+        $response->assertSee('Rp 200.000', false);
+        $response->assertDontSee('Rp 100.000');
     }
 
     public function test_owner_can_export_filtered_mekanik_performance_to_xlsx(): void
@@ -115,6 +118,13 @@ class OwnerMekanikPerformanceExportTest extends TestCase
         $response->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         $response->assertHeader('content-disposition', 'attachment; filename=owner-mekanik-performance.xlsx');
         $this->assertStringStartsWith('PK', $response->getContent());
+
+        $entries = $this->xlsxEntries($response->getContent());
+
+        $this->assertStringContainsString('Ringkasan', $entries['xl/workbook.xml']);
+        $this->assertStringContainsString('Detail Performa', $entries['xl/workbook.xml']);
+        $this->assertStringContainsString('Pendapatan', $entries['xl/worksheets/sheet1.xml']);
+        $this->assertStringContainsString('Rp 150.000', $entries['xl/worksheets/sheet1.xml']);
     }
 
     public function test_mekanik_performance_export_route_is_owner_only(): void
@@ -157,5 +167,26 @@ class OwnerMekanikPerformanceExportTest extends TestCase
             'odometer_saat_service' => 1500,
             'total_biaya' => $totalBiaya,
         ]);
+    }
+
+    private function xlsxEntries(string $binary): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'xlsx-test');
+        file_put_contents($path, $binary);
+
+        $zip = new ZipArchive();
+        $zip->open($path);
+
+        $entries = [];
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+            $entries[$name] = $zip->getFromIndex($i);
+        }
+
+        $zip->close();
+        @unlink($path);
+
+        return $entries;
     }
 }

@@ -28,7 +28,7 @@ class OwnerTrendService
             ->whereNotNull('service_id')
             ->whereDate('tanggal', '>=', $startDate)
             ->whereDate('tanggal', '<=', $endDate)
-            ->with('service.serviceDetails.product')
+            ->with('service.mekanik', 'service.serviceDetails.product')
             ->get()
             ->groupBy(fn (Transaction $transaction): string => $this->getBucketKey($period, Carbon::parse($transaction->tanggal)));
 
@@ -51,13 +51,37 @@ class OwnerTrendService
                     return (float) $service->total_biaya - $hpp;
                 });
                 $volume = (int) ($serviceCounts[$dateKey] ?? 0);
+                $transactionCount = $transactions->count();
+                $averageTicket = $transactionCount > 0 ? $revenue / $transactionCount : 0;
+                [$bucketStart, $bucketEnd] = $this->getBucketBounds($period, $point, $definition['start'], $definition['end']);
+
+                $topMekanik = $transactions
+                    ->groupBy(fn (Transaction $transaction): string => $transaction->service?->mekanik?->name ?? 'Tanpa Mekanik')
+                    ->map(fn (Collection $group): float => (float) $group->sum('nominal'))
+                    ->sortDesc()
+                    ->keys()
+                    ->first();
+
+                $topService = $transactions
+                    ->flatMap(fn (Transaction $transaction): Collection => $transaction->service?->serviceDetails ?? collect())
+                    ->groupBy(fn ($detail): string => $detail->product?->name ?? 'Tanpa Layanan')
+                    ->map(fn (Collection $group): float => (float) $group->sum('subtotal'))
+                    ->sortDesc()
+                    ->keys()
+                    ->first();
 
                 return [
                     'date_label' => $definition['label']($point),
                     'date_key' => $dateKey,
+                    'start_date' => $bucketStart->toDateString(),
+                    'end_date' => $bucketEnd->toDateString(),
                     'revenue' => $revenue,
                     'margin' => $margin,
                     'volume' => $volume,
+                    'transaction_count' => $transactionCount,
+                    'average_ticket' => $averageTicket,
+                    'top_mekanik_label' => $topMekanik ?? 'Belum ada mekanik',
+                    'top_service_label' => $topService ?? 'Belum ada layanan',
                 ];
             })
             ->values();
@@ -66,7 +90,7 @@ class OwnerTrendService
             'period' => $period,
             'heading' => $definition['heading'],
             'description' => $definition['description'],
-            'rows' => $rows,
+            'rows' => $rows->all(),
             'maxRevenue' => max(1, (int) $rows->max('revenue')),
             'maxMargin' => max(1, (int) $rows->max('margin')),
             'maxVolume' => max(1, (int) $rows->max('volume')),
@@ -87,7 +111,7 @@ class OwnerTrendService
         $definition = match ($period) {
             'daily_30' => [
                 'heading' => 'Tren 30 Hari',
-                'description' => 'Ringkasan revenue, margin, dan volume service harian untuk 30 hari terakhir.',
+                'description' => 'Ringkasan pendapatan, margin, dan volume servis harian untuk 30 hari terakhir.',
                 'start' => today()->subDays(29)->startOfDay(),
                 'end' => today()->endOfDay(),
                 'points' => $this->buildDailyPoints(today()->subDays(29)->startOfDay(), today()->endOfDay()),
@@ -95,7 +119,7 @@ class OwnerTrendService
             ],
             'weekly_12' => [
                 'heading' => 'Tren 12 Minggu',
-                'description' => 'Ringkasan revenue, margin, dan volume service mingguan untuk 12 minggu terakhir.',
+                'description' => 'Ringkasan pendapatan, margin, dan volume servis mingguan untuk 12 minggu terakhir.',
                 'start' => today()->subWeeks(11)->startOfWeek(),
                 'end' => today()->endOfWeek(),
                 'points' => $this->buildWeeklyPoints(today()->subWeeks(11)->startOfWeek(), today()->endOfWeek()),
@@ -103,7 +127,7 @@ class OwnerTrendService
             ],
             'monthly_6' => [
                 'heading' => 'Tren 6 Bulan',
-                'description' => 'Ringkasan revenue, margin, dan volume service bulanan untuk 6 bulan terakhir.',
+                'description' => 'Ringkasan pendapatan, margin, dan volume servis bulanan untuk 6 bulan terakhir.',
                 'start' => today()->subMonths(5)->startOfMonth(),
                 'end' => today()->endOfMonth(),
                 'points' => $this->buildMonthlyPoints(today()->subMonths(5)->startOfMonth(), today()->endOfMonth()),
@@ -111,7 +135,7 @@ class OwnerTrendService
             ],
             default => [
                 'heading' => 'Tren 7 Hari',
-                'description' => 'Ringkasan revenue, margin, dan volume service harian.',
+                'description' => 'Ringkasan pendapatan, margin, dan volume servis harian.',
                 'start' => today()->subDays(6)->startOfDay(),
                 'end' => today()->endOfDay(),
                 'points' => $this->buildDailyPoints(today()->subDays(6)->startOfDay(), today()->endOfDay()),
@@ -138,7 +162,7 @@ class OwnerTrendService
 
         return [
             'heading' => $definition['heading'],
-            'description' => 'Ringkasan revenue, margin, dan volume service sesuai rentang tanggal terpilih.',
+            'description' => 'Ringkasan pendapatan, margin, dan volume servis sesuai rentang tanggal terpilih.',
             'start' => $start,
             'end' => $end,
             'points' => $points,
@@ -186,5 +210,24 @@ class OwnerTrendService
         }
 
         return collect($points);
+    }
+
+    private function getBucketBounds(string $period, Carbon $point, Carbon $rangeStart, Carbon $rangeEnd): array
+    {
+        [$start, $end] = match ($period) {
+            'weekly_12' => [$point->copy()->startOfWeek(), $point->copy()->endOfWeek()],
+            'monthly_6' => [$point->copy()->startOfMonth(), $point->copy()->endOfMonth()],
+            default => [$point->copy()->startOfDay(), $point->copy()->endOfDay()],
+        };
+
+        if ($start->lt($rangeStart)) {
+            $start = $rangeStart->copy();
+        }
+
+        if ($end->gt($rangeEnd)) {
+            $end = $rangeEnd->copy();
+        }
+
+        return [$start, $end];
     }
 }

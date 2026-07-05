@@ -35,15 +35,19 @@ class ServiceResource extends Resource
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['kendaraan.customer', 'assignedMekanik'])->latest('id'))
             ->columns([
                 TextColumn::make('tanggal')->date(),
-                TextColumn::make('kendaraan.customer.name')->label('Customer')->searchable(),
+                TextColumn::make('kendaraan.customer.name')->label('Pelanggan')->searchable(),
                 TextColumn::make('kendaraan.plat_nomor')->label('Plat')->searchable(),
-                TextColumn::make('assignedMekanik.name')->label('Assigned Mekanik'),
+                TextColumn::make('assignedMekanik.name')->label('Mekanik Tertugas'),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('operational_status')->badge(),
             ])
             ->recordActions([
                 Action::make('assign')
-                    ->label('Assign')
+                    ->label('Tugaskan')
+                    ->icon(Heroicon::OutlinedUserPlus)
+                    ->color('primary')
+                    ->button()
+                    ->iconPosition('before')
                     ->schema([
                         Select::make('assigned_mekanik_id')
                             ->label('Mekanik')

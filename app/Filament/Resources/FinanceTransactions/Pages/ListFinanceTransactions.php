@@ -6,6 +6,7 @@ use App\Filament\Resources\FinanceTransactions\FinanceTransactionResource;
 use App\Filament\Widgets\FinanceRecapWidget;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Support\Icons\Heroicon;
 
 class ListFinanceTransactions extends ListRecords
 {
@@ -14,7 +15,11 @@ class ListFinanceTransactions extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()
+                ->label('Tambah Transaksi')
+                ->icon(Heroicon::OutlinedPlus)
+                ->button()
+                ->iconPosition('before'),
         ];
     }
 

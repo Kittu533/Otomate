@@ -110,7 +110,7 @@ class TransactionVoidTest extends TestCase
 
         Livewire::test(ListTransactions::class)
             ->callTableAction('void', $transaction->fresh(), [
-                'void_reason' => 'Void lagi',
+                'void_reason' => 'Dibatalkan lagi',
             ])
             ->assertHasFormErrors([
                 'void_reason',
@@ -241,7 +241,7 @@ class TransactionVoidTest extends TestCase
         $transaction = Transaction::create([
             'tipe' => 'pemasukan',
             'nominal' => 125000,
-            'keterangan' => 'Payment service #' . $service->id,
+            'keterangan' => 'Pembayaran servis #' . $service->id,
             'tanggal' => now()->toDateString(),
             'service_id' => $service->id,
             'payment_id' => $payment->id,

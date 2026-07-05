@@ -17,6 +17,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class SupplierResource extends Resource
@@ -49,6 +50,7 @@ class SupplierResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest('id'))
             ->columns([
                 TextColumn::make('name')->searchable(),
                 TextColumn::make('phone')->searchable(),
@@ -57,7 +59,11 @@ class SupplierResource extends Resource
                     ->boolean(),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->label('Ubah')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->iconPosition('before'),
             ]);
     }
 

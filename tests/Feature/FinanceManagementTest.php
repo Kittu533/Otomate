@@ -4,9 +4,14 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\FinanceTransactions\Pages\CreateFinanceTransaction;
 use App\Filament\Resources\Transactions\Pages\ListTransactions;
+use App\Filament\Widgets\AdminTrendChartWidget;
+use App\Models\Customer;
+use App\Models\Kendaraan;
+use App\Models\Service;
 use App\Filament\Widgets\FinanceRecapWidget;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\AdminTrendService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -216,11 +221,113 @@ class FinanceManagementTest extends TestCase
         $this->actingAs($admin);
 
         Livewire::test(FinanceRecapWidget::class)
-            ->assertSee('500.000')
-            ->assertSee('150.000')
-            ->assertSee('350.000')
-            ->assertDontSee('1.000.000')
-            ->assertDontSee('600.000');
+            ->assertSee('Rp 500.000')
+            ->assertSee('Rp 150.000')
+            ->assertSee('Rp 350.000')
+            ->assertSee('Rp 600.000')
+            ->assertSee('Transaksi Dibatalkan')
+            ->assertDontSee('Rp 1.000.000');
+    }
+
+    public function test_admin_trend_service_builds_finance_summary_from_non_service_transactions(): void
+    {
+        Transaction::create([
+            'tipe' => 'pemasukan',
+            'nominal' => 700000,
+            'keterangan' => 'Jual sparepart',
+            'tanggal' => today()->toDateString(),
+        ]);
+
+        Transaction::create([
+            'tipe' => 'pengeluaran',
+            'nominal' => 250000,
+            'keterangan' => 'Beli alat',
+            'tanggal' => today()->toDateString(),
+            'approval_status' => 'approved',
+        ]);
+
+        Transaction::create([
+            'tipe' => 'pengeluaran',
+            'nominal' => 900000,
+            'keterangan' => 'Pengeluaran pending',
+            'tanggal' => today()->toDateString(),
+            'approval_status' => 'pending',
+        ]);
+
+        Transaction::create([
+            'tipe' => 'pemasukan',
+            'nominal' => 1000000,
+            'keterangan' => 'Voided',
+            'tanggal' => today()->toDateString(),
+            'is_void' => true,
+        ]);
+
+        $customerUser = User::factory()->create([
+            'role' => 'customer',
+            'is_active' => true,
+        ]);
+        $customer = Customer::create([
+            'user_id' => $customerUser->id,
+            'name' => $customerUser->name,
+            'phone' => '081234567890',
+            'address' => 'Jl. Bengkel 1',
+        ]);
+        $mekanik = User::factory()->create([
+            'role' => 'mekanik',
+            'is_active' => true,
+        ]);
+        $kendaraan = Kendaraan::create([
+            'customer_id' => $customer->id,
+            'jenis' => 'motor',
+            'merk' => 'Honda',
+            'model' => 'Beat',
+            'plat_nomor' => 'B 1234 CD',
+            'tahun' => 2024,
+            'odometer_terakhir' => 1000,
+        ]);
+        $service = Service::create([
+            'kendaraan_id' => $kendaraan->id,
+            'mekanik_id' => $mekanik->id,
+            'tanggal' => today()->toDateString(),
+            'keluhan' => 'Servis rutin',
+            'status' => 'selesai',
+            'total_biaya' => 500000,
+        ]);
+
+        Transaction::create([
+            'tipe' => 'pemasukan',
+            'nominal' => 500000,
+            'keterangan' => 'Transaksi servis',
+            'tanggal' => today()->toDateString(),
+            'service_id' => $service->id,
+        ]);
+
+        $report = app(AdminTrendService::class)->getReport();
+        $todayRow = collect($report['rows'])
+            ->firstWhere('date_label', today()->translatedFormat('d M'));
+
+        $this->assertNotNull($todayRow);
+        $this->assertSame(700000.0, $todayRow['income']);
+        $this->assertSame(250000.0, $todayRow['approved_expense']);
+        $this->assertSame(900000.0, $todayRow['pending_expense']);
+        $this->assertSame(450000.0, $todayRow['net']);
+        $this->assertSame(3, $todayRow['valid_count']);
+        $this->assertSame(1, $todayRow['void_count']);
+    }
+
+    public function test_admin_trend_chart_widget_renders_for_admin(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test(AdminTrendChartWidget::class)
+            ->assertSee('Tren Keuangan')
+            ->set('filter', 'monthly_6')
+            ->assertSet('filter', 'monthly_6');
     }
 
     public function test_owner_cannot_access_finance_management_resource(): void

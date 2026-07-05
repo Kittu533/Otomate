@@ -22,6 +22,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 
@@ -37,7 +38,7 @@ class StokResource extends Resource
             ->columns(2)
             ->components([
                 Select::make('product_id')
-                    ->label('Product')
+                    ->label('Barang')
                     ->required()
                     ->options(Product::query()->where('tipe', 'barang')->orderBy('name')->pluck('name', 'id')->all())
                     ->rules([
@@ -61,9 +62,10 @@ class StokResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest('id'))
             ->columns([
                 TextColumn::make('product.name')
-                    ->label('Product')
+                    ->label('Barang')
                     ->searchable(),
                 TextColumn::make('jumlah')
                     ->numeric(),
@@ -77,11 +79,20 @@ class StokResource extends Resource
                     ->query(fn ($query) => $query->critical()),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->label('Ubah')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->iconPosition('before'),
                 Action::make('adjust')
-                    ->label('Adjust')
+                    ->label('Sesuaikan Stok')
+                    ->icon(Heroicon::OutlinedArrowPath)
+                    ->color('warning')
+                    ->button()
+                    ->iconPosition('before')
                     ->schema([
                         TextInput::make('qty')
+                            ->label('Jumlah')
                             ->required()
                             ->integer()
                             ->minValue(1)
@@ -112,7 +123,12 @@ class StokResource extends Resource
                             static::auditData($stok),
                         );
                     }),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->label('Hapus')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->button()
+                    ->iconPosition('before'),
             ]);
     }
 

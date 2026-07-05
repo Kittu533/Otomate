@@ -19,7 +19,7 @@
                         <div>
                             <p class="font-medium text-stone-900">{{ $service->kendaraan->customer->name }}</p>
                             <p class="text-sm text-stone-600">{{ $service->kendaraan->plat_nomor }} • {{ $service->keluhan }}</p>
-                            <p class="text-sm text-stone-600">Status: {{ str($service->operational_status)->replace('_', ' ')->title() }}</p>
+                            <p class="text-sm text-stone-600">Status: {{ \App\Support\UiLabel::serviceStatus($service->operational_status) }}</p>
                         </div>
                         <a href="{{ route('mekanik.services.show', $service) }}" class="inline-flex items-center justify-center rounded-md border border-stone-300 px-3 py-2 text-sm font-medium text-stone-700">
                             Detail Job

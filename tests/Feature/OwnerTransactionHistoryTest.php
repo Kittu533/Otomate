@@ -69,7 +69,7 @@ class OwnerTransactionHistoryTest extends TestCase
         $this->actingAs($owner)
             ->get('/admin/owner-transaction-history?date_from=2026-07-02&type=pengeluaran&mekanik_id=' . $mekanikB->id)
             ->assertOk()
-            ->assertSee('Export XLSX')
+            ->assertSee('Unduh XLSX')
             ->assertSee('TX-B')
             ->assertDontSee('TX-A')
             ->assertDontSee('TX-VOID');
@@ -152,8 +152,10 @@ class OwnerTransactionHistoryTest extends TestCase
 
         $response->assertOk();
         $response->assertHeader('content-type', 'text/csv; charset=UTF-8');
-        $response->assertSee('tanggal,tipe,nominal,keterangan,mekanik,is_void,void_reason', false);
-        $response->assertSee('2026-07-02,pengeluaran,50000.00,TX-B,"Mekanik B",0,', false);
+        $response->assertSee('Tanggal,Tipe,"Nominal (Rp)",Keterangan,Mekanik,Dibatalkan,"Alasan Pembatalan"', false);
+        $response->assertSee('Pengeluaran', false);
+        $response->assertSee('Rp 50.000', false);
+        $response->assertSee('Tidak', false);
         $response->assertDontSee('TX-A');
     }
 

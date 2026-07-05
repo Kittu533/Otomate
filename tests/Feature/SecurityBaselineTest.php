@@ -29,6 +29,24 @@ class SecurityBaselineTest extends TestCase
             ->assertSee('/login');
     }
 
+    public function test_admin_panel_theme_entrypoint_exists(): void
+    {
+        $this->assertFileExists(resource_path('css/filament/admin/theme.css'));
+    }
+
+    public function test_admin_panel_theme_defines_owner_widget_styles(): void
+    {
+        $theme = file_get_contents(resource_path('css/filament/admin/theme.css'));
+
+        $this->assertIsString($theme);
+        $this->assertStringContainsString('owner-shell', $theme);
+        $this->assertStringContainsString('owner-toolbar', $theme);
+        $this->assertStringContainsString('owner-field', $theme);
+        $this->assertStringContainsString('owner-pill', $theme);
+        $this->assertStringContainsString('owner-card', $theme);
+        $this->assertStringContainsString('owner-button-secondary', $theme);
+    }
+
     public function test_mekanik_and_customer_cannot_access_filament_panel(): void
     {
         $mekanik = User::factory()->create([

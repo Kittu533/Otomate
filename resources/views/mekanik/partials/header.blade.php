@@ -6,7 +6,7 @@
 
     <div class="flex flex-wrap gap-2">
         <a href="{{ route('mekanik.dashboard') }}" class="rounded-md border border-stone-700 px-3 py-2 text-sm font-medium text-stone-100 transition hover:border-stone-500">
-            Dashboard
+            Beranda
         </a>
         <a href="{{ route('mekanik.jobs.index') }}" class="rounded-md border border-stone-700 px-3 py-2 text-sm font-medium text-stone-100 transition hover:border-stone-500">
             Antrian Kerja
@@ -14,7 +14,7 @@
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit" class="rounded-md bg-amber-400 px-3 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-300">
-                Logout
+                Keluar
             </button>
         </form>
     </div>

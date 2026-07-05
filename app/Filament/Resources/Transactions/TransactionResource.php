@@ -42,18 +42,29 @@ class TransactionResource extends Resource
                 TextColumn::make('nominal')
                     ->money('IDR', locale: 'id'),
                 TextColumn::make('approval_status')
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'pending' => 'Menunggu Persetujuan',
+                        'approved' => 'Disetujui',
+                        'rejected' => 'Ditolak',
+                        default => $state ?? '-',
+                    }),
                 TextColumn::make('keterangan')
                     ->wrap(),
                 TextColumn::make('approval_reason')
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->wrap(),
                 IconColumn::make('is_void')
+                    ->label('Dibatalkan')
                     ->boolean(),
             ])
             ->recordActions([
                 Action::make('approve_expense')
-                    ->label('Approve')
+                    ->label('Setujui')
+                    ->icon(Heroicon::OutlinedCheckCircle)
+                    ->color('success')
+                    ->button()
+                    ->iconPosition('before')
                     ->visible(fn (Transaction $record): bool => auth()->user()?->role === 'owner'
                         && $record->tipe === 'pengeluaran'
                         && $record->approval_status === 'pending')
@@ -83,7 +94,11 @@ class TransactionResource extends Resource
                         );
                     }),
                 Action::make('reject_expense')
-                    ->label('Reject')
+                    ->label('Tolak')
+                    ->icon(Heroicon::OutlinedXMark)
+                    ->color('danger')
+                    ->button()
+                    ->iconPosition('before')
                     ->visible(fn (Transaction $record): bool => auth()->user()?->role === 'owner'
                         && $record->tipe === 'pengeluaran'
                         && $record->approval_status === 'pending')
@@ -118,14 +133,18 @@ class TransactionResource extends Resource
                         );
                     }),
                 Action::make('void')
-                    ->label('Void')
+                    ->label('Batalkan')
+                    ->icon(Heroicon::OutlinedArrowUturnLeft)
+                    ->color('danger')
+                    ->button()
+                    ->iconPosition('before')
                     ->schema([
                         TextInput::make('void_reason')
                             ->required()
                             ->rules([
                                 fn (Transaction $record): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
                                     if ($record->is_void) {
-                                        $fail('Transaction sudah void.');
+                                        $fail('Transaksi ini sudah dibatalkan.');
                                     }
                                 },
                             ])

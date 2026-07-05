@@ -17,6 +17,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class UserResource extends Resource
@@ -47,7 +48,7 @@ class UserResource extends Resource
                         'admin' => 'Admin',
                         'owner' => 'Owner',
                         'mekanik' => 'Mekanik',
-                        'customer' => 'Customer',
+                        'customer' => 'Pelanggan',
                     ]),
                 Toggle::make('is_active')
                     ->label('Aktif')
@@ -69,6 +70,7 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest('id'))
             ->columns([
                 TextColumn::make('name')
                     ->searchable(),
@@ -83,7 +85,11 @@ class UserResource extends Resource
                     ->label('Aktif'),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->label('Ubah')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->iconPosition('before'),
             ]);
     }
 

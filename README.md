@@ -57,6 +57,29 @@ Setelah `php artisan migrate:fresh --seed`, data demo ini juga tersedia:
 - Kendaraan: `Honda Beat`
 - Plat nomor: `B 1234 CD`
 
+## Seeder Operasional Realistis
+
+Untuk dataset bisnis yang lebih berat dan saling terkait, jalankan seeder opsional ini setelah seed default:
+
+```bash
+php artisan db:seed --class=Database\\Seeders\\RealisticOperationalSeeder
+```
+
+Karakteristik dataset:
+
+- horizon data `24 bulan`
+- default sekitar `700` service beserta booking, payment, transaction, reminder, dan problem case
+- mencakup data `done`, `on progress`, `ready for pickup`, `cancelled`, `rejected`, `failed`, `expired`, `void`, dan stok kritis
+
+Kalau perlu volume lebih kecil untuk lokal/dev cepat, override config lewat env:
+
+```bash
+WORKSHOP_DEMO_OPERATIONAL_MONTHS=6
+WORKSHOP_DEMO_SERVICE_TARGET=120
+WORKSHOP_DEMO_CUSTOMER_TARGET=70
+WORKSHOP_DEMO_LOGIN_CUSTOMER_TARGET=10
+```
+
 ## Fitur Lanjutan Yang Sudah Aktif
 
 - Reminder service berbasis rule dan histori service

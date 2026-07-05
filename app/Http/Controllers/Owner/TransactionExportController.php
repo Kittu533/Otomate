@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Owner;
 use App\Filament\Pages\OwnerTransactionHistory;
 use App\Http\Controllers\Controller;
 use App\Services\SimpleXlsxExportService;
+use App\Support\Rupiah;
+use App\Support\UiLabel;
 use Illuminate\Http\Response;
 
 class TransactionExportController extends Controller
@@ -23,22 +25,22 @@ class TransactionExportController extends Controller
 
         if (request('format') === 'xlsx') {
             $rows = [
-                ['tanggal', 'tipe', 'nominal', 'keterangan', 'mekanik', 'is_void', 'void_reason'],
+                ['Tanggal', 'Tipe', 'Nominal (Rp)', 'Keterangan', 'Mekanik', 'Dibatalkan', 'Alasan Pembatalan'],
             ];
 
             foreach ($transactions as $transaction) {
                 $rows[] = [
                     $transaction->tanggal?->toDateString() ?? '',
-                    $transaction->tipe,
-                    number_format((float) $transaction->nominal, 2, '.', ''),
+                    UiLabel::transactionType($transaction->tipe),
+                    Rupiah::format($transaction->nominal),
                     $transaction->keterangan,
                     $transaction->service?->mekanik?->name ?? '',
-                    $transaction->is_void ? '1' : '0',
+                    $transaction->is_void ? 'Ya' : 'Tidak',
                     $transaction->void_reason ?? '',
                 ];
             }
 
-            return response($xlsxExportService->build('Transactions', $rows), 200, [
+            return response($xlsxExportService->build('Riwayat Transaksi', $rows), 200, [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 'Content-Disposition' => 'attachment; filename=owner-transaction-history.xlsx',
             ]);
@@ -46,16 +48,16 @@ class TransactionExportController extends Controller
 
         $handle = fopen('php://temp', 'r+');
 
-        fputcsv($handle, ['tanggal', 'tipe', 'nominal', 'keterangan', 'mekanik', 'is_void', 'void_reason']);
+        fputcsv($handle, ['Tanggal', 'Tipe', 'Nominal (Rp)', 'Keterangan', 'Mekanik', 'Dibatalkan', 'Alasan Pembatalan']);
 
         foreach ($transactions as $transaction) {
             fputcsv($handle, [
                 $transaction->tanggal?->toDateString(),
-                $transaction->tipe,
-                number_format((float) $transaction->nominal, 2, '.', ''),
+                UiLabel::transactionType($transaction->tipe),
+                Rupiah::format($transaction->nominal),
                 $transaction->keterangan,
                 $transaction->service?->mekanik?->name,
-                $transaction->is_void ? '1' : '0',
+                $transaction->is_void ? 'Ya' : 'Tidak',
                 $transaction->void_reason,
             ]);
         }

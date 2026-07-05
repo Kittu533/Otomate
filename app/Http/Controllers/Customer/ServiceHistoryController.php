@@ -20,8 +20,10 @@ class ServiceHistoryController extends Controller
 
     public function dashboard(Request $request): View
     {
+        $customerUserId = $request->user()->id;
+
         $services = Service::query()
-            ->whereHas('kendaraan.customer', fn ($query) => $query->where('user_id', $request->user()->id))
+            ->whereHas('kendaraan.customer', fn ($query) => $query->where('user_id', $customerUserId))
             ->count();
 
         $rules = ServiceReminderRule::query()
@@ -31,7 +33,7 @@ class ServiceHistoryController extends Controller
 
         $recommendations = Service::query()
             ->with('kendaraan')
-            ->whereHas('kendaraan.customer', fn ($query) => $query->where('user_id', $request->user()->id))
+            ->whereHas('kendaraan.customer', fn ($query) => $query->where('user_id', $customerUserId))
             ->orderByDesc('tanggal')
             ->get()
             ->unique('kendaraan_id')
@@ -42,20 +44,34 @@ class ServiceHistoryController extends Controller
         $reminders = ServiceReminder::query()
             ->with('kendaraan')
             ->where('status', 'pending')
-            ->whereHas('customer', fn ($query) => $query->where('user_id', $request->user()->id))
+            ->whereHas('customer', fn ($query) => $query->where('user_id', $customerUserId))
             ->latest('id')
             ->get();
 
         $activeBookingCount = ServiceBooking::query()
-            ->whereHas('customer', fn ($query) => $query->where('user_id', $request->user()->id))
+            ->whereHas('customer', fn ($query) => $query->where('user_id', $customerUserId))
             ->whereIn('status', ServiceBooking::occupyingStatuses())
             ->count();
+
+        $latestBooking = ServiceBooking::query()
+            ->with('kendaraan', 'assignedMekanik')
+            ->whereHas('customer', fn ($query) => $query->where('user_id', $customerUserId))
+            ->latest('id')
+            ->first();
+
+        $latestService = Service::query()
+            ->with('kendaraan.customer', 'payments')
+            ->whereHas('kendaraan.customer', fn ($query) => $query->where('user_id', $customerUserId))
+            ->latest('id')
+            ->first();
 
         return view('customer.dashboard', [
             'serviceCount' => $services,
             'activeBookingCount' => $activeBookingCount,
             'recommendations' => $recommendations,
             'reminders' => $reminders,
+            'latestBooking' => $latestBooking,
+            'latestService' => $latestService,
         ]);
     }
 

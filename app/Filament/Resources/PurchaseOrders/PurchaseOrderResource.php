@@ -37,7 +37,7 @@ class PurchaseOrderResource extends Resource
         return $schema
             ->components([
                 Select::make('supplier_id')
-                    ->label('Supplier')
+                    ->label('Pemasok')
                     ->required()
                     ->options(Supplier::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
                     ->rules([Rule::exists('suppliers', 'id')]),
@@ -47,26 +47,27 @@ class PurchaseOrderResource extends Resource
                 Select::make('status')
                     ->required()
                     ->options([
-                        'draft' => 'Draft',
-                        'ordered' => 'Ordered',
+                        'draft' => 'Draf',
+                        'ordered' => 'Dipesan',
                     ])
                     ->default('draft'),
                 Textarea::make('notes')
                     ->rows(3),
                 Repeater::make('items')
-                    ->label('Items')
+                    ->label('Detail Barang')
                     ->required()
                     ->defaultItems(1)
                     ->minItems(1)
                     ->schema([
                         Select::make('product_id')
-                            ->label('Product')
+                            ->label('Barang')
                             ->required()
                             ->options(Product::query()->where('tipe', 'barang')->orderBy('name')->pluck('name', 'id')->all())
                             ->rules([
                                 Rule::exists('products', 'id')->where('tipe', 'barang'),
                             ]),
                         TextInput::make('qty')
+                            ->label('Jumlah')
                             ->required()
                             ->integer()
                             ->minValue(1),
@@ -87,17 +88,26 @@ class PurchaseOrderResource extends Resource
                 TextColumn::make('tanggal')
                     ->date(),
                 TextColumn::make('supplier.name')
-                    ->label('Supplier')
+                    ->label('Pemasok')
                     ->searchable(),
                 TextColumn::make('status')
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'draft' => 'Draf',
+                        'ordered' => 'Dipesan',
+                        default => $state ?? '-',
+                    }),
                 TextColumn::make('items_count')
                     ->counts('items')
-                    ->label('Items'),
+                    ->label('Item'),
             ])
             ->recordActions([
                 Action::make('receive')
-                    ->label('Receive')
+                    ->label('Terima Barang')
+                    ->icon(Heroicon::OutlinedArrowDownTray)
+                    ->color('success')
+                    ->button()
+                    ->iconPosition('before')
                     ->visible(fn (PurchaseOrder $record): bool => in_array($record->status, ['draft', 'ordered'], true))
                     ->action(function (PurchaseOrder $record): void {
                         $before = static::auditData($record);
@@ -115,7 +125,11 @@ class PurchaseOrderResource extends Resource
                         );
                     }),
                 Action::make('cancel')
-                    ->label('Cancel')
+                    ->label('Batalkan')
+                    ->icon(Heroicon::OutlinedArrowUturnLeft)
+                    ->color('danger')
+                    ->button()
+                    ->iconPosition('before')
                     ->visible(fn (PurchaseOrder $record): bool => in_array($record->status, ['draft', 'ordered'], true))
                     ->action(function (PurchaseOrder $record): void {
                         $before = static::auditData($record);

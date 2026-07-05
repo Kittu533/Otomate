@@ -24,7 +24,7 @@ class CreatePurchaseOrder extends CreateRecord
 
             if (! $product || $product->tipe !== 'barang') {
                 throw ValidationException::withMessages([
-                    "items.{$index}.product_id" => 'Purchase order hanya berlaku untuk product tipe barang.',
+                    "items.{$index}.product_id" => 'Pesanan pembelian hanya berlaku untuk produk tipe barang.',
                 ]);
             }
         }

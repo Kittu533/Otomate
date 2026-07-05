@@ -32,15 +32,26 @@ class ServiceReminderResource extends Resource
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['customer', 'kendaraan', 'rule'])->latest('id'))
             ->columns([
                 TextColumn::make('recommended_date')->date(),
-                TextColumn::make('customer.name')->label('Customer')->searchable(),
+                TextColumn::make('customer.name')->label('Pelanggan')->searchable(),
                 TextColumn::make('kendaraan.plat_nomor')->label('Plat')->searchable(),
-                TextColumn::make('rule.name')->label('Rule'),
-                TextColumn::make('status')->badge(),
+                TextColumn::make('rule.name')->label('Aturan'),
+                TextColumn::make('status')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'pending' => 'Menunggu',
+                        'sent' => 'Terkirim',
+                        'failed' => 'Gagal',
+                        default => $state ?? '-',
+                    }),
                 TextColumn::make('message')->wrap(),
             ])
             ->recordActions([
                 Action::make('mark_sent')
-                    ->label('Mark Sent')
+                    ->label('Tandai Terkirim')
+                    ->icon(Heroicon::OutlinedCheckCircle)
+                    ->color('success')
+                    ->button()
+                    ->iconPosition('before')
                     ->visible(fn (ServiceReminder $record): bool => in_array($record->status, ['pending', 'failed'], true))
                     ->action(function (ServiceReminder $record): void {
                         $before = [
@@ -64,7 +75,11 @@ class ServiceReminderResource extends Resource
                         );
                     }),
                 Action::make('mark_failed')
-                    ->label('Mark Failed')
+                    ->label('Tandai Gagal')
+                    ->icon(Heroicon::OutlinedXMark)
+                    ->color('danger')
+                    ->button()
+                    ->iconPosition('before')
                     ->visible(fn (ServiceReminder $record): bool => in_array($record->status, ['pending', 'sent'], true))
                     ->action(function (ServiceReminder $record): void {
                         $before = [

@@ -8,7 +8,7 @@
     <section class="w-full rounded-lg border border-stone-200 bg-white p-8 shadow-sm">
         <div class="mb-6">
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Mekanik</p>
-            <h1 class="mt-2 text-2xl font-semibold text-stone-900">Input Customer & Kendaraan</h1>
+            <h1 class="mt-2 text-2xl font-semibold text-stone-900">Input Pelanggan & Kendaraan</h1>
         </div>
 
         @if ($errors->any())
@@ -21,7 +21,7 @@
             @csrf
 
             <div>
-                <label for="customer_name" class="mb-1 block text-sm font-medium text-stone-700">Nama Customer</label>
+                <label for="customer_name" class="mb-1 block text-sm font-medium text-stone-700">Nama Pelanggan</label>
                 <input id="customer_name" name="customer_name" type="text" value="{{ old('customer_name') }}" required class="w-full rounded-md border border-stone-300 px-3 py-2 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100">
                 @error('customer_name')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
             </div>

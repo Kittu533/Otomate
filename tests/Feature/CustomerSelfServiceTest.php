@@ -29,17 +29,17 @@ class CustomerSelfServiceTest extends TestCase
             ->assertOk()
             ->assertSee($service->kendaraan->plat_nomor)
             ->assertSee('Servis rutin')
-            ->assertSee('In Progress');
+            ->assertSee('Dikerjakan');
 
         $this->get(route('customer.services.show', $service))
             ->assertOk()
             ->assertSee($service->kendaraan->customer->name)
             ->assertSee($service->serviceDetails[0]->product->name)
-            ->assertSee('In Progress');
+            ->assertSee('Dikerjakan');
 
         $this->get(route('customer.invoices.show', $service))
             ->assertOk()
-            ->assertSee($service->payments[0]->metode)
+            ->assertSee('Tunai')
             ->assertSee('125.000');
     }
 
@@ -111,9 +111,12 @@ class CustomerSelfServiceTest extends TestCase
         $this->actingAs($customerUser)
             ->get(route('customer.dashboard'))
             ->assertOk()
+            ->assertSee('Booking Servis')
+            ->assertSee('Riwayat Servis')
+            ->assertSee('Keluar')
             ->assertSee('Booking Aktif')
             ->assertSee('1')
-            ->assertSee('Reminder Service')
+            ->assertSee('Pengingat Servis')
             ->assertSee('Waktunya service lagi')
             ->assertDontSee('Reminder orang lain');
     }
@@ -134,9 +137,9 @@ class CustomerSelfServiceTest extends TestCase
         $this->actingAs($customerUser)
             ->get(route('customer.dashboard'))
             ->assertOk()
-            ->assertSee('Rekomendasi Service')
+            ->assertSee('Rekomendasi Servis')
             ->assertSee($service->kendaraan->plat_nomor)
-            ->assertSee('Sudah menempuh 2600 km sejak service terakhir.')
+            ->assertSee('Sudah menempuh 2600 km sejak servis terakhir.')
             ->assertDontSee($serviceOther->kendaraan->plat_nomor);
     }
 
@@ -159,8 +162,8 @@ class CustomerSelfServiceTest extends TestCase
         $this->actingAs($customerUser)
             ->get(route('customer.dashboard'))
             ->assertOk()
-            ->assertSee('Belum ada rekomendasi service tambahan.')
-            ->assertDontSee($service->kendaraan->plat_nomor);
+            ->assertSee('Belum ada rekomendasi servis tambahan.')
+            ->assertDontSee('Sudah menempuh 2600 km sejak servis terakhir.');
 
         ServiceReminderRule::query()->update([
             'km_interval' => 2500,
@@ -183,8 +186,45 @@ class CustomerSelfServiceTest extends TestCase
         $this->actingAs($customerUser)
             ->get(route('customer.dashboard'))
             ->assertOk()
-            ->assertSee('Belum ada rekomendasi service tambahan.')
-            ->assertDontSee($service->kendaraan->plat_nomor);
+            ->assertSee('Belum ada rekomendasi servis tambahan.')
+            ->assertDontSee('Sudah menempuh 1000 km sejak servis terakhir.');
+    }
+
+    public function test_customer_dashboard_shows_latest_booking_and_latest_service_sections(): void
+    {
+        [$customerUser, $service] = $this->makeCustomerService('customer-a@example.test');
+
+        $booking = ServiceBooking::create([
+            'booking_code' => 'BK-2407005',
+            'customer_id' => $service->kendaraan->customer->id,
+            'kendaraan_id' => $service->kendaraan_id,
+            'preferred_date' => now()->addDay()->toDateString(),
+            'preferred_time' => '09:00',
+            'complaint' => 'Motor brebet',
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($customerUser)
+            ->get(route('customer.dashboard'))
+            ->assertOk()
+            ->assertSee('Booking Terbaru')
+            ->assertSee('BK-2407005')
+            ->assertSee('Servis Terakhir')
+            ->assertSee($service->kendaraan->plat_nomor)
+            ->assertSee(route('customer.bookings.show', $booking), false)
+            ->assertSee(route('customer.services.show', $service), false);
+    }
+
+    public function test_customer_service_history_lists_detail_and_invoice_actions(): void
+    {
+        [$customerUser, $service] = $this->makeCustomerService('customer-a@example.test');
+
+        $this->actingAs($customerUser)
+            ->get(route('customer.services.index'))
+            ->assertOk()
+            ->assertSee('Keluar')
+            ->assertSee(route('customer.services.show', $service), false)
+            ->assertSee(route('customer.invoices.show', $service), false);
     }
 
     private function makeCustomerService(string $email): array

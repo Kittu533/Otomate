@@ -52,7 +52,7 @@ class StokService
     {
         if ($qty < 1) {
             throw ValidationException::withMessages([
-                'qty' => 'Qty minimal 1.',
+                'qty' => 'Jumlah minimal 1.',
             ]);
         }
 

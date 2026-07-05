@@ -19,6 +19,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rules\Unique;
 
@@ -64,6 +65,7 @@ class ProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest('id'))
             ->columns([
                 TextColumn::make('kategori.name')
                     ->label('Kategori')
@@ -77,8 +79,17 @@ class ProductResource extends Resource
                     ->badge(),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->label('Ubah')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->iconPosition('before'),
                 DeleteAction::make()
+                    ->label('Hapus')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->button()
+                    ->iconPosition('before')
                     ->action(function (Product $record): void {
                         app(AuditService::class)->record(
                             'product.deleted',

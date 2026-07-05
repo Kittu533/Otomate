@@ -30,10 +30,10 @@ class ServiceReviewResource extends Resource
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['customer', 'service.kendaraan'])->latest('id'))
             ->columns([
                 TextColumn::make('created_at')->dateTime(),
-                TextColumn::make('customer.name')->label('Customer')->searchable(),
+                TextColumn::make('customer.name')->label('Pelanggan')->searchable(),
                 TextColumn::make('service.kendaraan.plat_nomor')->label('Plat')->searchable(),
                 TextColumn::make('rating')->badge(),
-                TextColumn::make('review')->wrap(),
+                TextColumn::make('review')->label('Ulasan')->wrap(),
             ]);
     }
 

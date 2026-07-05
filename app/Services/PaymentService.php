@@ -18,7 +18,7 @@ class PaymentService
     {
         if ($service->payments()->exists()) {
             throw ValidationException::withMessages([
-                'service_id' => 'Payment untuk service ini sudah tercatat.',
+                'service_id' => 'Pembayaran untuk servis ini sudah tercatat.',
             ]);
         }
 
@@ -52,13 +52,13 @@ class PaymentService
     {
         if (! $payment->isDigitalMethod()) {
             throw ValidationException::withMessages([
-                'status' => 'Payment manual tidak mendukung sinkronisasi digital.',
+                'status' => 'Pembayaran manual tidak mendukung sinkronisasi digital.',
             ]);
         }
 
         if (! in_array($payment->status, ['pending', 'failed'], true)) {
             throw ValidationException::withMessages([
-                'status' => 'Payment ini sudah final.',
+                'status' => 'Pembayaran ini sudah final.',
             ]);
         }
 
@@ -87,7 +87,7 @@ class PaymentService
     {
         if ($transaction->is_void) {
             throw ValidationException::withMessages([
-                'void_reason' => 'Transaction sudah void.',
+                'void_reason' => 'Transaksi ini sudah dibatalkan.',
             ]);
         }
 
@@ -114,7 +114,7 @@ class PaymentService
         Transaction::create([
             'tipe' => 'pemasukan',
             'nominal' => $payment->jumlah,
-            'keterangan' => 'Payment service #' . $service->id,
+            'keterangan' => 'Pembayaran servis #' . $service->id,
             'tanggal' => now()->toDateString(),
             'service_id' => $service->id,
             'payment_id' => $payment->id,

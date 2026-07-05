@@ -42,18 +42,25 @@ class ServiceBookingResource extends Resource
             ->columns([
                 TextColumn::make('preferred_date')->date(),
                 TextColumn::make('preferred_time'),
-                TextColumn::make('customer.name')->label('Customer')->searchable(),
+                TextColumn::make('customer.name')->label('Pelanggan')->searchable(),
                 TextColumn::make('kendaraan.plat_nomor')->label('Plat')->searchable(),
-                TextColumn::make('status')->badge(),
-                TextColumn::make('service_id')->label('Service ID'),
+                TextColumn::make('status')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => \App\Support\UiLabel::bookingStatus($state)),
+                TextColumn::make('service_id')->label('ID Servis'),
                 TextColumn::make('complaint')->wrap(),
             ])
             ->recordActions([
                 Action::make('confirm')
+                    ->label('Konfirmasi')
+                    ->icon(Heroicon::OutlinedCheckCircle)
+                    ->color('success')
+                    ->button()
+                    ->iconPosition('before')
                     ->visible(fn (ServiceBooking $record): bool => $record->status === 'requested')
                     ->schema([
                         Textarea::make('review_note')
-                            ->label('Review Note')
+                            ->label('Catatan Tinjauan')
                             ->required(),
                     ])
                     ->action(function (ServiceBooking $record, array $data): void {
@@ -70,7 +77,7 @@ class ServiceBookingResource extends Resource
 
                                 if ($booking->status !== 'requested') {
                                     throw ValidationException::withMessages([
-                                        'review_note' => 'Booking sudah tidak bisa dikonfirmasi.',
+                                        'review_note' => 'Booking ini sudah tidak bisa dikonfirmasi.',
                                     ]);
                                 }
 
@@ -115,10 +122,15 @@ class ServiceBookingResource extends Resource
                         });
                     }),
                 Action::make('reject')
+                    ->label('Tolak')
+                    ->icon(Heroicon::OutlinedXMark)
+                    ->color('danger')
+                    ->button()
+                    ->iconPosition('before')
                     ->visible(fn (ServiceBooking $record): bool => in_array($record->status, ['requested', 'confirmed'], true))
                     ->schema([
                         Textarea::make('review_note')
-                            ->label('Review Note')
+                            ->label('Catatan Tinjauan')
                             ->required(),
                     ])
                     ->action(function (ServiceBooking $record, array $data): void {
@@ -129,7 +141,7 @@ class ServiceBookingResource extends Resource
 
                             if (! in_array($booking->status, ['requested', 'confirmed'], true)) {
                                 throw ValidationException::withMessages([
-                                    'review_note' => 'Booking sudah tidak bisa ditolak.',
+                                    'review_note' => 'Booking ini sudah tidak bisa ditolak.',
                                 ]);
                             }
 
@@ -161,7 +173,11 @@ class ServiceBookingResource extends Resource
                         });
                     }),
                 Action::make('assign')
-                    ->label('Assign')
+                    ->label('Tugaskan')
+                    ->icon(Heroicon::OutlinedUserPlus)
+                    ->color('primary')
+                    ->button()
+                    ->iconPosition('before')
                     ->visible(fn (ServiceBooking $record): bool => $record->status === 'confirmed' && $record->service_id === null)
                     ->schema([
                         Select::make('assigned_mekanik_id')
@@ -182,7 +198,7 @@ class ServiceBookingResource extends Resource
 
                             if ($booking->status !== 'confirmed' || $booking->service_id !== null) {
                                 throw ValidationException::withMessages([
-                                    'assigned_mekanik_id' => 'Booking sudah tidak bisa di-assign.',
+                                    'assigned_mekanik_id' => 'Booking ini sudah tidak bisa ditugaskan.',
                                 ]);
                             }
 
@@ -194,7 +210,7 @@ class ServiceBookingResource extends Resource
 
                             if (! $mekanikIsAssignable) {
                                 throw ValidationException::withMessages([
-                                    'assigned_mekanik_id' => 'Mekanik tidak lagi aktif atau tidak valid untuk assignment.',
+                                    'assigned_mekanik_id' => 'Mekanik tidak lagi aktif atau tidak valid untuk penugasan.',
                                 ]);
                             }
 

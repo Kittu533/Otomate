@@ -1,0 +1,73 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+
+@utility owner-shell {
+    @apply space-y-6;
+}
+
+@utility owner-copy {
+    @apply text-sm text-stone-600 dark:text-stone-300;
+}
+
+@utility owner-toolbar {
+    @apply grid gap-4 rounded-2xl border border-stone-200/80 bg-stone-50/80 p-4 dark:border-white/10 dark:bg-white/[0.03];
+}
+
+@utility owner-action-bar {
+    @apply flex flex-col gap-3 rounded-2xl border border-stone-200/80 bg-stone-50/80 p-4 dark:border-white/10 dark:bg-white/[0.03] lg:flex-row lg:items-center lg:justify-between;
+}
+
+@utility owner-field {
+    @apply min-h-11 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 shadow-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white;
+    color-scheme: dark;
+}
+
+@utility owner-field-label {
+    @apply flex items-center gap-2 text-sm text-stone-700 dark:text-stone-200;
+}
+
+@utility owner-pill {
+    @apply inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-700 no-underline transition hover:bg-stone-100 dark:border-white/10 dark:bg-white/5 dark:text-stone-100 dark:hover:bg-white/10;
+}
+
+@utility owner-card {
+    @apply rounded-2xl border border-stone-200/80 bg-stone-50/80 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03];
+}
+
+@utility owner-chart-panel {
+    @apply rounded-3xl border border-stone-200/80 bg-stone-50/80 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03];
+}
+
+@utility owner-detail-panel {
+    @apply rounded-3xl border border-stone-200/80 bg-stone-50/80 p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.03];
+}
+
+@utility owner-detail-card {
+    @apply rounded-2xl border border-stone-200/80 bg-white/80 p-4 dark:border-white/10 dark:bg-black/10;
+}
+
+@utility owner-detail-row {
+    @apply flex items-start justify-between gap-3 border-b border-stone-200/70 pb-3 last:border-b-0 last:pb-0 dark:border-white/10;
+}
+
+@utility owner-detail-label {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-stone-500 dark:text-stone-400;
+}
+
+@utility owner-detail-value {
+    @apply mt-2 text-lg font-semibold text-stone-950 dark:text-white;
+}
+
+@utility owner-detail-copy {
+    @apply text-sm text-stone-700 dark:text-stone-200;
+}
+
+@utility owner-button-primary {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-400;
+}
+
+@utility owner-button-secondary {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10;
+}

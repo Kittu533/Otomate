@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Transaction;
+use App\Support\Rupiah;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -63,13 +64,13 @@ class OwnerRevenueWidget extends StatsOverviewWidget
         $net = $totalIncome - $totalExpense;
 
         return [
-            Stat::make('Revenue Hari Ini', number_format($todayRevenue, 0, ',', '.')),
-            Stat::make('Revenue Bulan Ini', number_format($monthRevenue, 0, ',', '.')),
-            Stat::make('Total Pemasukan', number_format($totalIncome, 0, ',', '.')),
-            Stat::make('Total Pengeluaran', number_format($totalExpense, 0, ',', '.')),
-            Stat::make('Total HPP Barang', number_format($totalHpp, 0, ',', '.')),
-            Stat::make('Total Margin', number_format($totalMargin, 0, ',', '.')),
-            Stat::make('Net Total', number_format($net, 0, ',', '.')),
+            Stat::make('Pendapatan Hari Ini', Rupiah::format($todayRevenue)),
+            Stat::make('Pendapatan Bulan Ini', Rupiah::format($monthRevenue)),
+            Stat::make('Total Pemasukan', Rupiah::format($totalIncome)),
+            Stat::make('Total Pengeluaran', Rupiah::format($totalExpense)),
+            Stat::make('Total HPP Barang', Rupiah::format($totalHpp)),
+            Stat::make('Total Margin', Rupiah::format($totalMargin)),
+            Stat::make('Total Bersih', Rupiah::format($net)),
         ];
     }
 }

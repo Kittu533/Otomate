@@ -290,23 +290,23 @@ class ServiceBookingTest extends TestCase
         $this->actingAs($customerUser)
             ->get(route('customer.bookings.index'))
             ->assertOk()
-            ->assertSee('Ready For Pickup')
+            ->assertSee('Siap Diambil')
             ->assertSee(route('customer.bookings.show', $booking), false)
             ->assertSee('12:00');
 
         $this->get(route('customer.bookings.show', $booking))
             ->assertOk()
             ->assertSee('BK-2407001')
-            ->assertSee('Ready For Pickup')
+            ->assertSee('Siap Diambil')
             ->assertSee('2026-07-05')
             ->assertSee('09:30')
             ->assertSee('Unit sudah siap diambil.')
             ->assertSee('Mekanik Siap')
-            ->assertSee('Confirmed')
-            ->assertSee('Assigned')
-            ->assertSee('Checked In')
-            ->assertSee('Inspection')
-            ->assertSee('In Progress');
+            ->assertSee('Terkonfirmasi')
+            ->assertSee('Ditugaskan')
+            ->assertSee('Check-in')
+            ->assertSee('Inspeksi')
+            ->assertSee('Dikerjakan');
     }
 
     public function test_customer_cannot_view_other_customers_booking_detail(): void
@@ -379,23 +379,23 @@ class ServiceBookingTest extends TestCase
         $this->actingAs($mekanik)
             ->get(route('mekanik.dashboard'))
             ->assertOk()
-            ->assertSee('Ready For Pickup');
+            ->assertSee('Siap Diambil');
 
         $this->get(route('mekanik.jobs.index'))
             ->assertOk()
-            ->assertSee('Ready For Pickup');
+            ->assertSee('Siap Diambil');
 
         $this->get(route('mekanik.services.show', $service))
             ->assertOk()
-            ->assertSee('Ready For Pickup');
+            ->assertSee('Siap Diambil');
 
         $this->get(route('mekanik.services.show', $queuedService))
             ->assertOk()
-            ->assertSee('Ubah ke Checked In')
-            ->assertDontSee('Ubah ke Inspection')
-            ->assertDontSee('Ubah ke In Progress')
-            ->assertDontSee('Ubah ke Ready For Pickup')
-            ->assertDontSee('Ubah ke Done');
+            ->assertSee('Ubah ke Check-in')
+            ->assertDontSee('Ubah ke Inspeksi')
+            ->assertDontSee('Ubah ke Dikerjakan')
+            ->assertDontSee('Ubah ke Siap Diambil')
+            ->assertDontSee('Ubah ke Selesai');
     }
 
     public function test_admin_can_confirm_and_reject_booking(): void

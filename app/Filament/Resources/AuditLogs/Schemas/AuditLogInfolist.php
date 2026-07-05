@@ -12,26 +12,32 @@ class AuditLogInfolist
     {
         return $schema
             ->components([
-                TextEntry::make('action'),
+                TextEntry::make('action')
+                    ->label('Aksi'),
                 TextEntry::make('actor.name')
-                    ->label('Actor')
+                    ->label('Pelaku')
                     ->default('-'),
                 TextEntry::make('subject_type')
+                    ->label('Jenis')
                     ->default('-'),
                 TextEntry::make('subject_id')
+                    ->label('ID')
                     ->default('-'),
                 TextEntry::make('ip_address')
+                    ->label('IP')
                     ->default('-'),
                 TextEntry::make('user_agent')
+                    ->label('Perangkat')
                     ->default('-')
                     ->columnSpanFull(),
                 KeyValueEntry::make('before_data')
-                    ->label('Before')
+                    ->label('Sebelum')
                     ->columnSpanFull(),
                 KeyValueEntry::make('after_data')
-                    ->label('After')
+                    ->label('Sesudah')
                     ->columnSpanFull(),
                 TextEntry::make('created_at')
+                    ->label('Waktu')
                     ->dateTime(),
             ]);
     }

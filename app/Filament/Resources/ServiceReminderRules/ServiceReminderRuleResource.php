@@ -18,6 +18,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class ServiceReminderRuleResource extends Resource
@@ -54,6 +55,7 @@ class ServiceReminderRuleResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest('id'))
             ->columns([
                 TextColumn::make('name')->searchable(),
                 TextColumn::make('vehicle_type')->badge(),
@@ -62,7 +64,11 @@ class ServiceReminderRuleResource extends Resource
                 IconColumn::make('is_active')->boolean(),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->label('Ubah')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->iconPosition('before'),
             ]);
     }
 

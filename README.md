@@ -21,13 +21,16 @@ npm run build
 php artisan serve
 ```
 
-## URL Login
+## URL Akses
 
+- Root publik: `http://127.0.0.1:8000/`
 - Admin / Owner panel: `http://127.0.0.1:8000/admin/login`
 - Mekanik / Customer login: `http://127.0.0.1:8000/login`
 
 Catatan:
 
+- `/` langsung redirect ke `/login`
+- user yang sudah login dari `/login` akan diarahkan ke dashboard sesuai role
 - `mekanik` dan `customer` tidak login lewat `/admin/login`
 - kalau database lokal belum sinkron, jalankan ulang `php artisan migrate:fresh --seed`
 

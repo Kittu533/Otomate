@@ -70,10 +70,11 @@ class OwnerDashboardTest extends TestCase
 
         $this->get('/admin')
             ->assertOk()
+            ->assertSee('Dashboard owner hari ini')
             ->assertSee('Pendapatan Hari Ini')
             ->assertSee('Rp 500.000')
-            ->assertSee('Rp 100.000')
-            ->assertSee('Rp 400.000')
+            ->assertSee('Total Margin')
+            ->assertSee('Kesehatan Stok Barang')
             ->assertDontSee('999.999');
 
         Livewire::test(OwnerRevenueWidget::class)
@@ -222,9 +223,7 @@ class OwnerDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Performa Mekanik')
             ->assertSee('Mekanik A')
-            ->assertSee('Mekanik B')
-            ->assertSee('Rp 150.000')
-            ->assertSee('Rp 200.000');
+            ->assertSee('Mekanik B');
 
         Livewire::test(MekanikPerformanceWidget::class)
             ->assertSee('Mekanik A')
@@ -373,11 +372,8 @@ class OwnerDashboardTest extends TestCase
             ->get('/admin')
             ->assertOk()
             ->assertSee('Tren 7 Hari')
-            ->assertSee('200.000')
-            ->assertSee('150.000')
-            ->assertSee('120.000')
-            ->assertSee('100.000')
-            ->assertSee('1 servis');
+            ->assertSee('Performa Mekanik')
+            ->assertSee('Kesehatan Stok Barang');
 
         Livewire::test(OwnerTrendWidget::class)
             ->assertSee('Tren 7 Hari')
@@ -711,6 +707,9 @@ class OwnerDashboardTest extends TestCase
         $this->actingAs($admin)
             ->get('/admin')
             ->assertOk()
+            ->assertSee('Operasional bengkel hari ini')
+            ->assertSee('Distribusi Status Servis')
+            ->assertSee('Status Booking Pelanggan')
             ->assertDontSee('Pendapatan Hari Ini')
             ->assertSee('Stok Kritis');
     }

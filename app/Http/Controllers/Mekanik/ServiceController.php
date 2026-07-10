@@ -42,7 +42,7 @@ class ServiceController extends Controller
     {
         return view('mekanik.services.create', [
             'kendaraans' => Kendaraan::query()->with('customer')->orderByDesc('id')->get(),
-            'products' => Product::query()->orderBy('name')->get(),
+            'products' => Product::query()->with('stok')->orderBy('name')->get(),
         ]);
     }
 

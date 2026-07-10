@@ -17,6 +17,30 @@ class AuthAndRoleTest extends TestCase
         $this->get('/login')->assertOk();
     }
 
+    public function test_authenticated_customer_is_redirected_from_login_to_dashboard(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($customer)
+            ->get('/login')
+            ->assertRedirect(route('customer.dashboard'));
+    }
+
+    public function test_authenticated_admin_is_redirected_from_login_to_admin_panel(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/login')
+            ->assertRedirect('/admin');
+    }
+
     public function test_admin_can_log_in_and_access_filament_panel(): void
     {
         $admin = User::factory()->create([
